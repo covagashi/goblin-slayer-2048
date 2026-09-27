@@ -83,7 +83,12 @@ func _build_layout() -> void:
 	var menu := Button.new()
 	PixelUI.button_icon(menu, "menu")
 	menu.custom_minimum_size = Vector2(44, 36)
-	menu.pressed.connect(func(): AudioManager.play_sfx(&"ui_click"); menu_requested.emit())
+	menu.pressed.connect(func():
+		if _rs.over or _modal_open:
+			return
+		AudioManager.play_sfx(&"ui_click")
+		menu_requested.emit()
+	)
 	header.add_child(menu)
 	vb.add_child(header)
 
@@ -133,8 +138,8 @@ func _ready_continue() -> void:
 		_mode = &"story"
 		_ready_run()
 		return
-	_upgrades = SaveManager.upgrades.duplicate()
 	var data: Dictionary = SaveManager.saved_run
+	_upgrades = SaveManager.upgrades_from_snapshot(data)
 	_mode = StringName(data.get("mode", "story"))
 	_rs.restore_from(data)
 	_hud.bind(_rs, _upgrades)
@@ -193,7 +198,7 @@ func _qa_hooks() -> void:
 func _notification(what: int) -> void:
 	# Mobile: keep the run snapshot fresh when the app goes to background
 	if what == NOTIFICATION_APPLICATION_PAUSED and not _rs.over and not _grid.is_empty():
-		SaveManager.save_run(_grid, _rs)
+		SaveManager.save_run(_grid, _rs, _upgrades)
 
 
 func _auto_moves() -> void:
@@ -235,13 +240,13 @@ func _post_move() -> void:
 	if _rs.over:
 		SaveManager.clear_run()
 	else:
-		SaveManager.save_run(_grid, _rs)
+		SaveManager.save_run(_grid, _rs, _upgrades)
 
 
 ## Log key -> color tone (data-driven: survives localization, single table)
 const LOG_TONES := {
 	&"log_goblin_slain": &"gold", &"log_goblin_drop": &"gold",
-	&"log_chest_opened": &"gold", &"log_milestone": &"gold",
+	&"log_chest_opened": &"gold", &"log_milestone": &"gold", &"log_victory": &"gold",
 	&"log_golden_appeared": &"gold", &"log_purchase": &"gold",
 	&"log_chest_appeared": &"gold", &"log_shop_appeared": &"gold",
 	&"log_horde_attack": &"danger", &"log_overcrowding_damage": &"danger",
@@ -320,6 +325,8 @@ func _on_game_over() -> void:
 func _open_game_over() -> void:
 	_modal_open = true
 	await get_tree().create_timer(0.8).timeout
+	if not is_inside_tree():
+		return
 	var p := GameOverPanel.new()
 	p.restart.connect(func(): _modal_open = false; _ready_run())
 	p.menu.connect(func(): _modal_open = false; menu_requested.emit())
@@ -352,7 +359,7 @@ func _on_cell_tapped(r: int, c: int) -> void:
 						_handle_event(e)
 					AudioManager.play_sfx(&"rope")
 					SignalBus.haptic.emit(0.4)
-					SaveManager.save_run(_grid, _rs)
+					SaveManager.save_run(_grid, _rs, _upgrades)
 				_exit_rope()
 			else:
 				_rope_selected = Vector2i(-1, -1)
@@ -374,7 +381,7 @@ func _on_cell_tapped(r: int, c: int) -> void:
 		], _grid)
 		AudioManager.play_sfx(&"coin")
 		SignalBus.haptic.emit(0.3)
-		SaveManager.save_run(_grid, _rs)
+		SaveManager.save_run(_grid, _rs, _upgrades)
 
 
 func _open_shop() -> void:
@@ -392,11 +399,11 @@ func _open_shop() -> void:
 						_grid[r][c] = null
 						_board.set_grid(_grid)
 						_rs.add_log(tr(&"log_shop_purchase_leaves"), &"dim")
-						SaveManager.save_run(_grid, _rs)
+						SaveManager.save_run(_grid, _rs, _upgrades)
 						return
 		else:
 			_rs.add_log(tr(&"log_leave_shop"), &"dim")
-			SaveManager.save_run(_grid, _rs)
+			SaveManager.save_run(_grid, _rs, _upgrades)
 	)
 	p.open(_rs, _upgrades, self)
 

@@ -938,7 +938,10 @@ func _s_continue() -> void:
 	g._rs.score = 777
 	g._rs.gold = 55
 	g._rs.stats_changed.emit()
-	SaveManager.save_run(g._grid, g._rs)
+	g._upgrades[&"baseDamage"] = 1
+	SaveManager.save_run(g._grid, g._rs, g._upgrades)
+	SaveManager.upgrades[&"baseDamage"] = 3
+	SaveManager.upgrades[&"maxHp"] = 4
 	_check(SaveManager.has_saved_run(), "continue: run snapshot stored")
 	var saved_tiles: int = SaveManager.saved_run.tiles.size()
 	# leave to menu → splash should offer ▶ Continuar
@@ -969,6 +972,8 @@ func _s_continue() -> void:
 	_check(g2._rs.score == 777 and g2._rs.gold == 55,
 		"continue: score/gold restored (%d/%d)" % [g2._rs.score, g2._rs.gold])
 	_check(g2._rs.mode == &"story", "continue: mode restored")
+	_check(int(g2._upgrades.get(&"baseDamage", 0)) == 1, "continue: keeps the upgrades the run started with")
+	_check(int(g2._upgrades.get(&"maxHp", 0)) == 0, "continue: menu upgrades wait for the next run")
 	# finishing the run must clear the snapshot
 	g2._rs.over = true
 	g2._post_move()
@@ -981,7 +986,7 @@ func _s_continue_invalid() -> void:
 		_check(false, "continue_invalid: game started")
 		return
 	_set_board(g, [_goblin(2, 0, 0), _goblin(4, 1, 1)])
-	SaveManager.save_run(g._grid, g._rs)
+	SaveManager.save_run(g._grid, g._rs, g._upgrades)
 	var valid := SaveManager.saved_run.duplicate(true)
 	_check(SaveManager.has_saved_run(), "continue_invalid: valid snapshot accepted")
 	var with_variant := valid.duplicate(true)
@@ -1016,6 +1021,10 @@ func _s_continue_invalid() -> void:
 	bad.gold = -1
 	SaveManager.saved_run = bad
 	_check(not SaveManager.has_saved_run(), "continue_invalid: negative currency rejected")
+	bad = valid.duplicate(true)
+	bad.upgrades = {"notAnUpgrade": 1}
+	SaveManager.saved_run = bad
+	_check(not SaveManager.has_saved_run(), "continue_invalid: unknown upgrade rejected")
 	bad = valid.duplicate(true)
 	bad.version = 99
 	SaveManager.saved_run = bad

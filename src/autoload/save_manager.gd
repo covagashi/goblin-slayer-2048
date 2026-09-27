@@ -212,7 +212,39 @@ func _valid_run_snapshot(data: Variant) -> bool:
 		else:
 			if tile.get("turns", 0) < 1:
 				return false
+	if run.has("upgrades") and not _valid_upgrade_snapshot(run.upgrades):
+		return false
 	return true
+
+
+func _valid_upgrade_snapshot(data: Variant) -> bool:
+	if not data is Dictionary:
+		return false
+	for id in data:
+		var max_level := -1
+		for up in GoblinDB.PERMANENT_UPGRADES:
+			if String(up.id) == String(id):
+				max_level = int(up.max_level)
+				break
+		var level: Variant = data[id]
+		if max_level < 0 or typeof(level) != TYPE_INT or level < 0 or level > max_level:
+			return false
+	return true
+
+
+func _upgrade_snapshot(upgrades: Dictionary) -> Dictionary:
+	var out := {}
+	for up in GoblinDB.PERMANENT_UPGRADES:
+		var level := int(upgrades.get(up.id, upgrades.get(String(up.id), 0)))
+		if level > 0:
+			out[String(up.id)] = mini(level, int(up.max_level))
+	return out
+
+
+func upgrades_from_snapshot(data: Dictionary) -> Dictionary:
+	if not data.has("upgrades"):
+		return upgrades.duplicate()
+	return _upgrade_snapshot(data.upgrades)
 
 
 func _nonnegative_int(value: Variant) -> bool:
@@ -220,7 +252,7 @@ func _nonnegative_int(value: Variant) -> bool:
 
 
 ## Snapshot the whole run (grid + state) so it survives app restarts.
-func save_run(grid: Array, rs: RunState) -> void:
+func save_run(grid: Array, rs: RunState, run_upgrades: Dictionary = {}) -> void:
 	var tiles: Array = []
 	for r in GameConfig.GRID_SIZE:
 		for c in GameConfig.GRID_SIZE:
@@ -247,6 +279,7 @@ func save_run(grid: Array, rs: RunState) -> void:
 		"milestones": ms, "items": items,
 		"dmg": rs.damage_bonus, "dr": rs.damage_reduction, "torch": rs.torch_active,
 		"poison": rs.poison_active, "fire": rs.fire_scroll_active, "ropes": rs.rope_count,
+		"upgrades": _upgrade_snapshot(run_upgrades),
 	}
 	save()
 

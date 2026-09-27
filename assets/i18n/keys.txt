@@ -139,6 +139,7 @@ log_goblin_drop
 log_goblin_survived
 log_goblin_poisoned
 log_milestone
+log_victory
 log_poison_damage
 log_poison_death
 log_fire_scroll_trigger

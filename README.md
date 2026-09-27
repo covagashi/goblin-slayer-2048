@@ -122,7 +122,7 @@ uses native language names and persists the player's choice. Portuguese devices
 use the Brazilian Portuguese translation. Existing language preferences are preserved.
 Desktop saves from the previous project title are imported without deleting the original.
 
-All 211 translation keys live in `assets/i18n/translations.csv`. QA checks coverage,
+All 212 translation keys live in `assets/i18n/translations.csv`. QA checks coverage,
 format placeholders, accented glyphs, locale selection and the layout of 14 screens
 in each language. Store copy and screenshot instructions are in [store/README.md](store/README.md).
 

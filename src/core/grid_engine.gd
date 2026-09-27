@@ -196,7 +196,7 @@ func spawn_shop_tile(grid: Array, events: Array) -> Array:
 
 
 func _remove_shops(grid: Array, events: Array) -> Array:
-	# Shops tick down at move start and vanish (SHOP_LIFETIME moves)
+	# Shops tick at the start of a committed swipe and vanish after SHOP_LIFETIME.
 	for r in S:
 		for c in S:
 			var t: BoardTile = grid[r][c]
@@ -391,23 +391,45 @@ func _apply_fire(grid: Array, rs: RunState, upgrades: Dictionary, merge_cells: A
 	return grid
 
 
-# ---------------------------------------------------------------------------
-# Main entry: perform a move
-# ---------------------------------------------------------------------------
-
-func move(grid: Array, dir: StringName, rs: RunState, upgrades: Dictionary) -> Dictionary:
-	var events: Array = []
-	var acc := {"points": 0, "gold": 0, "kill_gold": 0, "xp": 0, "kills": 0,
+func _blank_acc() -> Dictionary:
+	return {"points": 0, "gold": 0, "kill_gold": 0, "xp": 0, "kills": 0,
 		"levels": [], "moves": [], "consumes": [], "merge_results": [],
 		"merge_cells": [], "chest_opened": false, "won": false}
 
-	if rs.over:
-		return {"grid": grid, "events": events, "moved": false}
 
-	var original := grid
-	grid = _remove_shops(grid, events)
-	grid = _apply_poison(grid, rs, upgrades, acc, events)
+func _count_tiles(grid: Array) -> int:
+	var n := 0
+	for row in grid:
+		for t in row:
+			if t != null:
+				n += 1
+	return n
 
+
+func _has_reward(acc: Dictionary) -> bool:
+	return int(acc.kills) > 0 or int(acc.points) > 0 or int(acc.gold) > 0 or int(acc.xp) > 0 or not (acc.levels as Array).is_empty()
+
+
+## True when this direction would slide or merge the board as it is now.
+## Poison and shop timers must not tick on a swipe that does neither.
+func _direction_slides(grid: Array, dir: StringName, rs: RunState, upgrades: Dictionary) -> bool:
+	var saved_state := rng.state
+	var probe := RunState.new()
+	probe.mode = rs.mode
+	probe.level = rs.level
+	probe.milestones = rs.milestones.duplicate()
+	probe.poison_active = rs.poison_active
+	probe.damage_bonus = rs.damage_bonus
+	var clone := empty_grid()
+	for r in S:
+		for c in S:
+			clone[r][c] = grid[r][c]
+	var slid := _slide(clone, dir, probe, upgrades, _blank_acc(), [])
+	rng.state = saved_state
+	return bool(slid.moved)
+
+
+func _slide(grid: Array, dir: StringName, rs: RunState, upgrades: Dictionary, acc: Dictionary, events: Array) -> Dictionary:
 	var work := _to_work(grid, dir)
 	var moved := false
 	var new_work := empty_grid()
@@ -416,64 +438,10 @@ func move(grid: Array, dir: StringName, rs: RunState, upgrades: Dictionary) -> D
 		new_work[r] = new_row
 		if _row_signature(new_row) != _row_signature(work[r]):
 			moved = true
+	return {"grid": _from_work(new_work, dir), "moved": moved}
 
-	if not moved:
-		# Overcrowding: board locked and player tried to move
-		if is_board_locked(original):
-			var dmg: int = maxi(0, GameConfig.OVERCROWDING_DAMAGE - int(upgrades.get(&"overcrowdingResist", 0)))
-			if dmg > 0:
-				rs.player_hp -= dmg
-				events.append({"type": &"overcrowding", "damage": dmg})
-				events.append({"type": &"log", "key": &"log_overcrowding_damage", "args": {"damage": dmg}})
-				if rs.player_hp <= 0:
-					rs.over = true
-					rs.over_reason_key = &"reason_crushed"
-					events.append({"type": &"game_over", "reason": &"reason_crushed"})
-			else:
-				events.append({"type": &"log", "key": &"log_overcrowding_resist"})
-		return {"grid": original, "events": events, "moved": false}
 
-	# Collect merge cells in original space for the fire scroll
-	# (all merges — even when the resulting goblin dies)
-	var merge_cells: Array[Vector2i] = []
-	for mc in acc.merge_cells:
-		merge_cells.append(mc)
-
-	var new_grid := _from_work(new_work, dir)
-
-	if rs.fire_scroll_active and not merge_cells.is_empty():
-		new_grid = _apply_fire(new_grid, rs, upgrades, merge_cells, acc, events)
-
-	# Unopened chests tick down and vanish (CHEST_LIFETIME moves)
-	var chest_vanished := false
-	for r in S:
-		for c in S:
-			var t: BoardTile = new_grid[r][c]
-			if t != null and t.kind == BoardTile.Kind.CHEST:
-				t.turns_left -= 1
-				if t.turns_left <= 0:
-					new_grid[r][c] = null
-					chest_vanished = true
-					events.append({"type": &"chest_vanished", "id": t.id, "at": Vector2i(r, c)})
-	if chest_vanished and not acc.chest_opened:
-		events.append({"type": &"log", "key": &"log_chest_vanished"})
-
-	# Update tile positions + movement events
-	for m in acc.moves:
-		events.append({"type": &"tile_move", "id": m.id, "to": m.to})
-	for cx in acc.consumes:
-		events.append({"type": &"tile_consume", "id": cx.id, "to": cx.to})
-	for mr in acc.merge_results:
-		mr.tile.row = mr.at.x
-		mr.tile.col = mr.at.y
-		events.append({"type": &"merge_result", "tile": mr.tile, "at": mr.at})
-
-	if spawn_enabled:
-		grid = spawn_tile(new_grid, rs.level, rs.mode, events)
-	else:
-		grid = new_grid
-
-	# --- Rewards & streak -----------------------------------------------------
+func _apply_rewards(grid: Array, rs: RunState, upgrades: Dictionary, acc: Dictionary, events: Array) -> Array:
 	var kills_this_move: int = acc.kills
 	if kills_this_move > 0:
 		rs.kill_streak += 1
@@ -490,7 +458,6 @@ func move(grid: Array, dir: StringName, rs: RunState, upgrades: Dictionary) -> D
 	rs.kills += kills_this_move
 	rs.run_xp += int(acc.xp)
 
-	# --- Level ups -------------------------------------------------------------
 	var level_ups := 0
 	for lu in acc.levels:
 		level_ups += int(lu.levels)
@@ -514,6 +481,94 @@ func move(grid: Array, dir: StringName, rs: RunState, upgrades: Dictionary) -> D
 				break
 		if spawn_shop:
 			grid = spawn_shop_tile(grid, events)
+	return grid
+
+
+# ---------------------------------------------------------------------------
+# Main entry: perform a move
+# ---------------------------------------------------------------------------
+
+func move(grid: Array, dir: StringName, rs: RunState, upgrades: Dictionary) -> Dictionary:
+	var events: Array = []
+	var acc := _blank_acc()
+
+	if rs.over:
+		return {"grid": grid, "events": events, "moved": false}
+
+	var locked := is_board_locked(grid)
+	var will_slide := _direction_slides(grid, dir, rs, upgrades)
+	# A swipe into a wall, with merges still available the other way, is ignored.
+	if not will_slide and not locked:
+		return {"grid": grid, "events": events, "moved": false}
+
+	grid = _remove_shops(grid, events)
+	grid = _apply_poison(grid, rs, upgrades, acc, events)
+
+	var slid := _slide(grid, dir, rs, upgrades, acc, events)
+	grid = slid.grid
+	var moved: bool = slid.moved
+
+	if not moved and not will_slide:
+		# Locked board and this swipe still cannot slide. Poison may have opened cells.
+		if is_board_locked(grid):
+			var dmg: int = maxi(0, GameConfig.OVERCROWDING_DAMAGE - int(upgrades.get(&"overcrowdingResist", 0)))
+			if dmg > 0:
+				rs.player_hp -= dmg
+				events.append({"type": &"overcrowding", "damage": dmg})
+				events.append({"type": &"log", "key": &"log_overcrowding_damage", "args": {"damage": dmg}})
+				if rs.player_hp <= 0:
+					rs.over = true
+					rs.over_reason_key = &"reason_crushed"
+					events.append({"type": &"game_over", "reason": &"reason_crushed"})
+			else:
+				events.append({"type": &"log", "key": &"log_overcrowding_resist"})
+		if _has_reward(acc):
+			grid = _apply_rewards(grid, rs, upgrades, acc, events)
+		if spawn_enabled and _count_tiles(grid) == 0:
+			grid = spawn_tile(grid, rs.level, rs.mode, events)
+		rs.stats_changed.emit()
+		return {"grid": grid, "events": events, "moved": false, "xp_delta": int(acc.xp) if _has_reward(acc) else 0}
+
+	# A legal swipe still counts when poison removed the tiles that would have slid.
+	moved = true
+
+	# Collect merge cells in original space for the fire scroll
+	# (all merges — even when the resulting goblin dies)
+	var merge_cells: Array[Vector2i] = []
+	for mc in acc.merge_cells:
+		merge_cells.append(mc)
+
+	if rs.fire_scroll_active and not merge_cells.is_empty():
+		grid = _apply_fire(grid, rs, upgrades, merge_cells, acc, events)
+
+	# Unopened chests tick down and vanish (CHEST_LIFETIME moves)
+	var chest_vanished := false
+	for r in S:
+		for c in S:
+			var t: BoardTile = grid[r][c]
+			if t != null and t.kind == BoardTile.Kind.CHEST:
+				t.turns_left -= 1
+				if t.turns_left <= 0:
+					grid[r][c] = null
+					chest_vanished = true
+					events.append({"type": &"chest_vanished", "id": t.id, "at": Vector2i(r, c)})
+	if chest_vanished and not acc.chest_opened:
+		events.append({"type": &"log", "key": &"log_chest_vanished"})
+
+	# Update tile positions + movement events
+	for m in acc.moves:
+		events.append({"type": &"tile_move", "id": m.id, "to": m.to})
+	for cx in acc.consumes:
+		events.append({"type": &"tile_consume", "id": cx.id, "to": cx.to})
+	for mr in acc.merge_results:
+		mr.tile.row = mr.at.x
+		mr.tile.col = mr.at.y
+		events.append({"type": &"merge_result", "tile": mr.tile, "at": mr.at})
+
+	if spawn_enabled:
+		grid = spawn_tile(grid, rs.level, rs.mode, events)
+
+	grid = _apply_rewards(grid, rs, upgrades, acc, events)
 
 	# --- Horde attack -----------------------------------------------------------
 	rs.moves_count += 1
@@ -541,7 +596,7 @@ func move(grid: Array, dir: StringName, rs: RunState, upgrades: Dictionary) -> D
 		rs.over_reason_key = &"reason_victory"
 		rs.run_xp += 750
 		events.append({"type": &"victory"})
-		events.append({"type": &"log", "key": &"log_milestone", "args": {"value": 256, "gold": 750}})
+		events.append({"type": &"log", "key": &"log_victory", "args": {"xp": 750}})
 
 	# Fix positions on every remaining tile
 	for r in S:
@@ -553,7 +608,7 @@ func move(grid: Array, dir: StringName, rs: RunState, upgrades: Dictionary) -> D
 
 	# XP earned this move — the game layer persists it via SaveManager.
 	var xp_delta: int = int(acc.xp) + (750 if acc.won else 0)
-	return {"grid": grid, "events": events, "moved": true, "xp_delta": xp_delta}
+	return {"grid": grid, "events": events, "moved": moved, "xp_delta": xp_delta}
 
 
 # ---------------------------------------------------------------------------

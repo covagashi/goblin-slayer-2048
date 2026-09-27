@@ -111,6 +111,10 @@ func _init() -> void:
 	res = engine.move(g, &"left", rs, upgrades)
 	_check(_events_of_type(res.events, &"victory").size() == 1, "story mode victory at 256")
 	_check(rs.won, "run marked won")
+	_check(rs.gold == GameConfig.INITIAL_GOLD, "victory does not pay 750 gold")
+	_check(rs.run_xp == 750, "victory pays 750 xp")
+	var victory_logs: Array = res.events.filter(func(e): return e.get("type") == &"log" and e.get("key") == &"log_victory")
+	_check(victory_logs.size() == 1 and int(victory_logs[0].args.xp) == 750, "victory log reports 750 xp")
 
 	# --- Test 9: endless does not win at 256 -------------------------------------
 	rs.reset(&"endless", upgrades)
@@ -177,6 +181,56 @@ func _init() -> void:
 	g = engine.move(g, &"down", rs, upgrades).grid
 	_check(_count_kind(g, BoardTile.Kind.CHEST) == 0, "chest gone after %d moves" % GameConfig.CHEST_LIFETIME)
 	engine.spawn_enabled = true
+
+	# --- Test 16: a swipe that cannot slide does not tick poison or shops -----
+	rs.reset(&"story", upgrades)
+	var parked := _goblin(2, 5)
+	parked.poisoned = 3
+	var idle_shop := BoardTile.new()
+	idle_shop.id = engine.new_id()
+	idle_shop.kind = BoardTile.Kind.SHOP
+	idle_shop.turns_left = GameConfig.SHOP_LIFETIME
+	g = _grid_with({Vector2i(0, 0): parked, Vector2i(1, 0): idle_shop})
+	res = engine.move(g, &"left", rs, upgrades)
+	_check(res.moved == false and res.events.is_empty(), "noop swipe is ignored")
+	_check(parked.hp == 5 and parked.poisoned == 3, "noop swipe does not tick poison")
+	_check(idle_shop.turns_left == GameConfig.SHOP_LIFETIME, "noop swipe does not tick the shop")
+	_check(rs.moves_count == 0 and rs.kills == 0, "noop swipe does not count as a move")
+
+	# --- Test 17: poison on a real swipe still pays, even if the victim was the only slider
+	rs.reset(&"story", upgrades)
+	engine.spawn_enabled = false
+	var doomed := _goblin(2, 1)
+	doomed.poisoned = 1
+	g = _grid_with({Vector2i(0, 1): doomed})
+	gold_before = rs.gold
+	res = engine.move(g, &"left", rs, upgrades)
+	_check(res.moved, "poisoned slider still counts as a move")
+	_check(rs.kills == 1 and rs.score == 2, "poison kill on that move pays score")
+	_check(rs.gold == gold_before + 2 and rs.run_xp == 1, "poison kill pays gold and xp")
+	_check(rs.moves_count == 1, "poison kill move advances the horde counter")
+	engine.spawn_enabled = true
+
+	# --- Test 18: locked board, poison opens cells without a slide, rewards still pay
+	rs.reset(&"story", upgrades)
+	var locked_cells := {
+		Vector2i(0, 0): _goblin(2), Vector2i(0, 1): _goblin(4), Vector2i(0, 2): _goblin(8), Vector2i(0, 3): _goblin(16),
+		Vector2i(1, 0): _goblin(4), Vector2i(1, 1): _goblin(2), Vector2i(1, 2): _goblin(16), Vector2i(1, 3): _goblin(8),
+		Vector2i(2, 0): _goblin(8), Vector2i(2, 1): _goblin(16), Vector2i(2, 2): _goblin(2), Vector2i(2, 3): _goblin(4),
+		Vector2i(3, 0): _goblin(16), Vector2i(3, 1): _goblin(8), Vector2i(3, 2): _goblin(4), Vector2i(3, 3): _goblin(2),
+	}
+	for cell in [Vector2i(0, 3), Vector2i(1, 3), Vector2i(2, 3), Vector2i(3, 3)]:
+		var victim: BoardTile = locked_cells[cell]
+		victim.hp = 1
+		victim.poisoned = 1
+	g = _grid_with(locked_cells)
+	gold_before = rs.gold
+	res = engine.move(g, &"left", rs, upgrades)
+	_check(res.moved == false, "locked poison deaths do not become a slide")
+	_check(rs.moves_count == 0, "locked poison deaths do not advance the horde")
+	_check(rs.player_hp == GameConfig.INITIAL_PLAYER_HP, "opened cells are not also crush damage")
+	_check(rs.kills == 4 and rs.gold == gold_before + 15 + 8 + 4 + 2, "locked poison deaths pay gold")
+	_check(rs.score == 16 + 8 + 4 + 2 and rs.run_xp == 20 + 8 + 3 + 1, "locked poison deaths pay score and xp")
 
 	print("\n%d passed, %d failed" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)
