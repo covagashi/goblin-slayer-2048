@@ -116,6 +116,7 @@ func _run_scenario(scenario: StringName) -> void:
 		&"i18n": _s_i18n()
 		&"locale_layout": await _s_locale_layout()
 		&"locale_visuals": await _s_locale_visuals()
+		&"store_shots": await _s_store_shots()
 		&"chaos": await _s_chaos(&"story")
 		&"chaos_endless": await _s_chaos(&"endless")
 		&"menu_cycle": await _s_menu_cycle()
@@ -1428,12 +1429,100 @@ func _collect_overflow(root: Node, failures: Array[String]) -> void:
 		_collect_overflow(child, failures)
 
 
+const _STORE_SHOTS: Array[StringName] = [
+	&"menu", &"gameplay", &"horde", &"upgrades", &"shop",
+	&"howto", &"gameover", &"leaderboard", &"language", &"audio",
+]
+const _STORE_NAMES := {
+	&"menu": "01-menu",
+	&"gameplay": "02-gameplay",
+	&"horde": "03-horde",
+	&"upgrades": "04-upgrades",
+	&"shop": "05-shop",
+	&"howto": "06-howto",
+	&"gameover": "07-gameover",
+	&"leaderboard": "08-leaderboard",
+	&"language": "09-language",
+	&"audio": "10-audio",
+}
+# App Store Connect sizes. iPad layout is the expanded 13-inch portrait viewport
+# (2064×2752 over the 852-tall design), so the phone column centers like on device.
+const _STORE_DEVICES: Array[Dictionary] = [
+	{"id": "iphone-6.5", "pixels": Vector2i(1284, 2778), "layout": Vector2(393, 852)},
+	{"id": "ipad-13", "pixels": Vector2i(2064, 2752), "layout": Vector2(639, 852)},
+]
+var _store_hold := false
+var _store_id := "iphone-6.5"
+var _store_pixels := Vector2i(1284, 2778)
+var _store_vp: SubViewport
+
+
+func _mount_store_viewport(pixels: Vector2i, layout: Vector2) -> void:
+	var vp := _store_vp
+	if vp == null:
+		vp = SubViewport.new()
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		vp.disable_3d = true
+		vp.transparent_bg = false
+		vp.handle_input_locally = true
+		var container := SubViewportContainer.new()
+		container.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		# stretch would resize the viewport down to the desktop window.
+		container.stretch = false
+		container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		get_tree().root.add_child(container)
+		container.add_child(vp)
+		var parent := _main.get_parent()
+		parent.remove_child(_main)
+		vp.add_child(_main)
+		_store_vp = vp
+	vp.size = pixels
+	vp.size_2d_override = layout
+	vp.size_2d_override_stretch = true
+	await get_tree().process_frame
+	vp.size = pixels
+	vp.size_2d_override = layout
+	vp.size_2d_override_stretch = true
+	await get_tree().process_frame
+	_main._apply_safe_area()
+	await get_tree().process_frame
+
+
+func _s_store_shots() -> void:
+	# The desktop window cannot reach these pixel sizes; render them in a SubViewport.
+	_store_hold = true
+	for device in _STORE_DEVICES:
+		_store_id = device.id
+		_store_pixels = device.pixels
+		await _mount_store_viewport(device.pixels, device.layout)
+		await _s_locale_layout(true, false, [&"es", &"en"])
+
+
 func _locale_capture(locale: StringName, screen: String, capture: bool) -> void:
 	# Capture after scene fades finish, with the actual portrait viewport.
+	if _store_hold and not _STORE_SHOTS.has(StringName(screen)):
+		return
 	await _wait(0.35)
 	_check_locale_layout(_main._current, "%s/%s" % [locale, screen])
 	if not capture: return
 	await RenderingServer.frame_post_draw
+	if _store_hold:
+		var img := _store_vp.get_texture().get_image()
+		# App Store Connect rejects PNGs that still carry an alpha channel.
+		if img.get_format() != Image.FORMAT_RGB8:
+			img.convert(Image.FORMAT_RGB8)
+		var folder := "res://exports/store/appstore/%s/%s" % [_store_id, String(locale)]
+		DirAccess.make_dir_recursive_absolute(folder)
+		var ignore := FileAccess.open("res://exports/.gdignore", FileAccess.WRITE)
+		if ignore:
+			ignore.close()
+		var file_name: String = _STORE_NAMES.get(StringName(screen), screen)
+		var path := folder.path_join(file_name + ".png")
+		var saved := img.save_png(path) == OK and img.get_size() == _store_pixels and img.get_format() == Image.FORMAT_RGB8
+		_check(saved, "store_shots: %s %s" % [path, img.get_size()])
+		if _store_id == "ipad-13" and screen == "menu":
+			_check(is_equal_approx(_main._content.size.x, 393.0), "store_shots: iPad column is the phone layout (%s)" % _main._content.size.x)
+		return
 	var folder := "res://exports/store/screenshots/" + String(locale)
 	DirAccess.make_dir_recursive_absolute(folder)
 	# Generated store media must not be imported or included in game exports.
@@ -1449,12 +1538,14 @@ func _s_locale_visuals() -> void:
 	await _s_locale_layout(true)
 
 
-func _s_locale_layout(capture := false) -> void:
+func _s_locale_layout(capture := false, lock_phone := true, locales: Array = []) -> void:
 	# Test the phone width in headless runs too. Large macOS windows are clamped
 	# by the screen, changing the aspect ratio and concealing narrow-screen bugs.
-	get_window().size = Vector2i(393, 852)
-	await get_tree().process_frame
-	for locale in GameLocale.NAMES:
+	if lock_phone:
+		get_window().size = Vector2i(393, 852)
+		await get_tree().process_frame
+	var chosen: Array = GameLocale.NAMES.keys() if locales.is_empty() else locales
+	for locale in chosen:
 		SaveManager.language = locale
 		TranslationServer.set_locale(String(locale))
 		SaveManager.saved_run = {}
@@ -1515,7 +1606,10 @@ func _s_locale_layout(capture := false) -> void:
 			if item.unique:
 				var id: StringName = item.id
 				g._upgrades[StringName("unlock" + String(id).substr(0, 1).to_upper() + String(id).substr(1))] = 1
-				g._rs.purchased_items.append(id)
+				if not _store_hold:
+					g._rs.purchased_items.append(id)
+		if _store_hold:
+			g._upgrades[&"unlockHealthPotion"] = 1
 		g._hud._refresh_items()
 		g._post_move()
 		await _locale_capture(locale, "gameplay", capture)
@@ -1523,7 +1617,7 @@ func _s_locale_layout(capture := false) -> void:
 		g._post_move()
 		await _locale_capture(locale, "horde", capture)
 		var shop := ShopPanel.new()
-		shop.open(g._rs, {}, g)
+		shop.open(g._rs, g._upgrades if _store_hold else {}, g)
 		shop._offers = [GoblinDB.item_by_id(&"healthPotion"), GoblinDB.item_by_id(&"fireScroll"), GoblinDB.item_by_id(&"shield")]
 		for child in shop.get_children():
 			shop.remove_child(child)
@@ -1533,6 +1627,10 @@ func _s_locale_layout(capture := false) -> void:
 		shop.queue_free()
 		await get_tree().process_frame
 		g._rs.over_reason_key = &"reason_slain"
+		if _store_hold:
+			g._rs.kills = 18
+			g._rs.run_xp = 420
+			g._rs.start_msec = Time.get_ticks_msec() - 256 * 1000
 		var gameover := GameOverPanel.new()
 		gameover.open(g._rs, g)
 		await _locale_capture(locale, "gameover", capture)

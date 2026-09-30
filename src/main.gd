@@ -5,10 +5,16 @@ var _current: Control
 var _fade: ColorRect
 var _content: Control
 
+# Phones stay under ~0.58. iPad portrait viewports land around 0.65–0.75.
+const _WIDE_ASPECT := 0.62
+const _PHONE_SIZE := Vector2(393, 852)
+
 
 func _ready() -> void:
 	set_anchors_preset(PRESET_FULL_RECT)
 	_fit_desktop_window()
+	# One floor for the whole window. Wide screens keep the phone column centered on it.
+	add_child(PixelUI.backdrop())
 	_content = Control.new()
 	_content.set_anchors_preset(PRESET_FULL_RECT)
 	add_child(_content)
@@ -113,12 +119,27 @@ func _fit_desktop_window() -> void:
 
 
 func _apply_safe_area() -> void:
-	# Notch / dynamic island / gesture bar margins (mobile)
-	if not OS.has_feature(&"mobile"):
-		return
-	var safe := DisplayServer.get_display_safe_area()
-	var win := DisplayServer.window_get_size()
-	_apply_safe_area_rect(safe, win)
+	# Notch / dynamic island / gesture bar margins (mobile).
+	var left := 0.0
+	var top := 0.0
+	var right := 0.0
+	var bottom := 0.0
+	if OS.has_feature(&"mobile"):
+		var safe := DisplayServer.get_display_safe_area()
+		var win := DisplayServer.window_get_size()
+		if win.x > 0 and win.y > 0 and safe.size != Vector2i.ZERO:
+			# DisplayServer reports physical pixels; Control offsets use viewport units.
+			var factor := get_viewport_rect().size / Vector2(win)
+			left = maxf(safe.position.x, 0) * factor.x
+			top = maxf(safe.position.y, 0) * factor.y
+			right = maxf(win.x - safe.end.x, 0) * factor.x
+			bottom = maxf(win.y - safe.end.y, 0) * factor.y
+	# iPad portrait is much wider than the phone layout. Keep that column centered.
+	var side := _wide_side_inset(get_viewport_rect().size)
+	_content.offset_left = left + side
+	_content.offset_top = top
+	_content.offset_right = -(right + side)
+	_content.offset_bottom = -bottom
 
 
 func _apply_safe_area_rect(safe: Rect2i, win: Vector2i) -> void:
@@ -130,6 +151,13 @@ func _apply_safe_area_rect(safe: Rect2i, win: Vector2i) -> void:
 	_content.offset_top = maxf(safe.position.y, 0) * factor.y
 	_content.offset_right = -maxf(win.x - safe.end.x, 0) * factor.x
 	_content.offset_bottom = -maxf(win.y - safe.end.y, 0) * factor.y
+
+
+func _wide_side_inset(vp: Vector2) -> float:
+	if vp.y <= 1.0 or vp.x / vp.y <= _WIDE_ASPECT:
+		return 0.0
+	var column := vp.y * _PHONE_SIZE.x / _PHONE_SIZE.y
+	return maxf((vp.x - column) * 0.5, 0.0)
 
 
 func _swap(next: Control) -> void:

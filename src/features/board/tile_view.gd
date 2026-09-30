@@ -57,7 +57,10 @@ func _build() -> void:
 	if tile.kind == BoardTile.Kind.GOBLIN:
 		_sprite = TextureRect.new()
 		_sprite.set_anchors_preset(PRESET_FULL_RECT)
-		_sprite.offset_bottom = -20
+		_sprite.offset_bottom = -16
+		_sprite.offset_top = 4
+		_sprite.offset_left = 4
+		_sprite.offset_right = -4
 		_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -95,27 +98,19 @@ func _build() -> void:
 		add_child(_hp_bg)
 		_update_hp_bar()
 
-		# Opaque rank strip remains readable on every costume, including variants.
-		var rank_strip := ColorRect.new()
-		rank_strip.set_anchors_preset(PRESET_BOTTOM_WIDE)
-		rank_strip.offset_top = -21
-		rank_strip.color = Color("100e13")
-		add_child(rank_strip)
-		var rank_line := ColorRect.new()
-		rank_line.set_anchors_preset(PRESET_TOP_WIDE)
-		rank_line.offset_bottom = 2
-		rank_line.color = RANK_COLORS.get(tile.value, Color.WHITE)
-		rank_strip.add_child(rank_line)
+		# Rank sits in a corner so the face stays visible on every costume.
 		var lvl := Label.new()
-		lvl.set_anchors_preset(PRESET_BOTTOM_WIDE)
-		lvl.offset_top = -21
-		lvl.offset_bottom = 0
-		lvl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lvl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		lvl.add_theme_font_size_override(&"font_size", 20)
+		lvl.set_anchors_preset(PRESET_BOTTOM_RIGHT)
+		lvl.offset_left = -36
+		lvl.offset_top = -22
+		lvl.offset_right = -2
+		lvl.offset_bottom = -1
+		lvl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		lvl.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		lvl.add_theme_font_size_override(&"font_size", 18)
 		lvl.add_theme_color_override(&"font_color", RANK_COLORS.get(tile.value, Color.WHITE))
-		lvl.add_theme_constant_override(&"outline_size", 5)
-		lvl.add_theme_color_override(&"font_outline_color", Color(0, 0, 0, 0.9))
+		lvl.add_theme_constant_override(&"outline_size", 6)
+		lvl.add_theme_color_override(&"font_outline_color", Color(0, 0, 0, 0.95))
 		lvl.text = str(tile.value)
 		lvl.mouse_filter = MOUSE_FILTER_IGNORE
 		add_child(lvl)

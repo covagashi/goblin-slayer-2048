@@ -39,7 +39,12 @@ func _ready() -> void:
 	add_child(bg)
 	for i in GameConfig.GRID_SIZE * GameConfig.GRID_SIZE:
 		var cell := Panel.new()
-		cell.add_theme_stylebox_override(&"panel", PixelUI.frame("cell"))
+		var floor := StyleBoxFlat.new()
+		floor.bg_color = Color("16141a")
+		floor.border_color = Color("2c2830")
+		floor.set_border_width_all(2)
+		floor.set_corner_radius_all(2)
+		cell.add_theme_stylebox_override(&"panel", floor)
 		cell.size_flags_horizontal = SIZE_EXPAND_FILL
 		cell.size_flags_vertical = SIZE_EXPAND_FILL
 		cell.mouse_filter = MOUSE_FILTER_IGNORE # decorative — board owns input
@@ -76,14 +81,16 @@ func _ready() -> void:
 	resized.connect(_on_resized)
 
 
-## Keep the board square inside its parent slot (board is centered + sized s×s).
+## Full-width square, pinned to the top of its slot so the grid sits on the controls.
 func _fit_square() -> void:
-	var p := get_parent()
-	if p == null:
+	var p := get_parent() as Control
+	if p == null or p.size.x <= 1.0:
 		return
-	var s: float = minf(p.size.x, p.size.y)
-	size = Vector2(s, s)
-	position = (p.size - size) / 2.0
+	var side := p.size.x
+	if absf(p.custom_minimum_size.y - side) > 1.0:
+		p.custom_minimum_size.y = side
+	size = Vector2(side, side)
+	position = Vector2.ZERO
 	_on_resized()
 
 

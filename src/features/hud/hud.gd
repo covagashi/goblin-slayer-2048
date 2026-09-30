@@ -90,11 +90,11 @@ func _build() -> void:
 	_gold = _stat_cell(grid, "coin")
 	_level = _stat_cell(grid, "star")
 	_xp = _stat_cell(grid, "sparkle")
-	var grid2 := GridContainer.new()
-	grid2.columns = 1
-	grid2.add_theme_constant_override(&"h_separation", 6)
-	vb.add_child(grid2)
-	_kills_left = _stat_cell(grid2, "target", true)
+	_kills_left = Label.new()
+	_kills_left.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_kills_left.add_theme_font_size_override(&"font_size", 13)
+	_kills_left.add_theme_color_override(&"font_color", Color("b0a898"))
+	vb.add_child(_kills_left)
 	var warning := HBoxContainer.new()
 	warning.add_theme_constant_override(&"separation", 6)
 	warning.add_child(PixelUI.icon("skull", 20))
@@ -103,7 +103,7 @@ func _build() -> void:
 	_moves_left.size_flags_horizontal = SIZE_EXPAND_FILL
 	_moves_left.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_moves_left.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_moves_left.add_theme_font_size_override(&"font_size", 18)
+	_moves_left.add_theme_font_size_override(&"font_size", 15)
 	warning.add_child(_moves_left)
 	vb.add_child(warning)
 	_horde_bar = ProgressBar.new()
@@ -158,18 +158,17 @@ func _build() -> void:
 	items_v.add_child(_items_row)
 	add_child(items_panel)
 
-	# --- Board slot (GameScene reparents GameBoard here) ---------------------
+	# Square playfield, full width. Extra screen space stays under the log.
 	board_slot = Control.new()
-	board_slot.custom_minimum_size = Vector2(0, 300)
 	board_slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	board_slot.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	board_slot.size_flags_stretch_ratio = 1.7
+	board_slot.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	add_child(board_slot)
 
-	# --- Event log -------------------------------------------------------------
+	# --- Event log: two lines, scroll for the rest. Does not steal the board.
 	var log_panel := PanelContainer.new()
 	log_panel.theme_type_variation = &"CardPanel"
-	log_panel.size_flags_vertical = SIZE_EXPAND_FILL
+	log_panel.custom_minimum_size.y = 64
+	log_panel.size_flags_vertical = Control.SIZE_SHRINK_END
 	var scroll := ScrollContainer.new()
 	PixelUI.style_scroll(scroll)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

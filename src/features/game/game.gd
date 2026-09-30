@@ -39,8 +39,6 @@ func _ready() -> void:
 
 
 func _build_layout() -> void:
-	add_child(PixelUI.backdrop())
-
 	var safe := MarginContainer.new()
 	safe.set_anchors_preset(PRESET_FULL_RECT)
 	safe.add_theme_constant_override(&"margin_left", 8)

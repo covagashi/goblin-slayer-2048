@@ -14,8 +14,6 @@ func _build() -> void:
 	for c in get_children():
 		remove_child(c)
 		c.queue_free()
-	add_child(PixelUI.backdrop())
-
 	var outer := MarginContainer.new()
 	outer.set_anchors_preset(PRESET_FULL_RECT)
 	outer.add_theme_constant_override(&"margin_left", 16)
