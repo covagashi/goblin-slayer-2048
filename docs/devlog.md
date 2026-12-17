@@ -22,7 +22,8 @@ Entradas de la más reciente a la más antigua. Cada sesión añade una arriba.
 
 **Queda**
 - El autor sigue probando los 6 capítulos.
-- Subir el IPA 1.1 (2) a TestFlight.
+- Nada de la subida: la 1.1 (2) está en TestFlight y enviada a revisión el 2026-12-17. Lleva las 4 capturas nuevas (iPhone 6,9" y iPad 13", 6 idiomas), «Novedades» y la descripción de `store/listings.json`. Estado: WAITING_FOR_REVIEW.
+- Subir las capturas a Google Play.
 
 ## 2026-12-17 — Sprints 08 (cierre) y 09, capturas de tienda: terminados a falta de subida
 

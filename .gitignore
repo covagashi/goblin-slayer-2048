@@ -33,3 +33,6 @@ Thumbs.db
 
 # Salidas de bots y capturas
 /build/
+
+# macOS AppleDouble files on network shares
+._*
