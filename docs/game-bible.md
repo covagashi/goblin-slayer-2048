@@ -45,13 +45,13 @@ Cada capítulo es una partida independiente: vida llena, tablero preparado, un o
 | 1 | Fusionar, matar, horda (tutorial) | Mata 45 goblins | Jefe Mocoso (12) | Ninguna | 3 |
 | 2 | Cofres, oro y tienda | Abre 7 cofres y compra 1 vez | Tesorero (15) | Esconde un cofre falso cada 8 (−3 HP si lo empujas) | 4 |
 | 3 | Goblins grandes | Crea un 32 | Chamán (33) | Invoca 2 goblins de rango 4 cada 9 | 5 |
-| 4 | Veneno o casillas bloqueadas | Sobrevive a 4 hordas | Envenenador (24) | Envenena al goblin adyacente con más vida: te pica 1 HP por movimiento mientras viva | 5 |
+| 4 | Veneno o casillas bloqueadas | Sobrevive a 4 hordas | Envenenador (24) | Envenena al goblin adyacente con más vida: te pica 1 HP por movimiento durante 3 movimientos o hasta que muera | 5 |
 | 5 | Presión de la horda | Mata 32 goblins | Señor de la guerra (30) | La siguiente horda pega ×2 (cada 14) | 7 |
 | 6 | Todo junto | Crea un 128 | Rey Goblin (70) | Bloquea una casilla 3 movimientos (cada 6) | 8 |
 
 **Jefe.** Es una ficha que no se fusiona ni se mueve; el resto de fichas choca contra ella. Cada fusión que ocurre en una casilla adyacente le quita el daño de fusión. Cada N movimientos usa su habilidad. Matarlo gana el capítulo.
 
-**Estrellas.** ★ por ganar, ★ por ganar con más de la mitad de la vida, ★ por ganar en menos de N movimientos (N por capítulo).
+**Estrellas.** ★ por ganar, ★ por ganar con más de la mitad de la vida, ★ por ganar en N movimientos o menos (N por capítulo).
 
 **Tutorial.** El capítulo 1 es el tutorial: una regla por paso, con un texto corto y un tablero preparado. Lo que aparece después (veneno, jefe, Bomba…) se explica con un mensaje la primera vez que sale.
 
@@ -114,3 +114,4 @@ Objetivos del rework (se ajustan cuando haya capítulos):
 | 2026-12-17 | Sprint 07: Infinito escala tope e intervalo de horda por número de golpe (`data/endless.json`), sin bonus de vida por nivel. 8 hitos dan 16 estrellas y 5 pieles (tinte solo de la piel verde) |
 | 2026-12-17 | Sprint 08 (decisión del principal durante la noche, pendiente de que el autor la confirme): Veneno y Pergamino de fuego se encienden y apagan tocando su icono, gratis y sin gastar movimiento, y tienen un hueco aparte en la tienda. Motivo: siempre activos son una trampa en los capítulos de fusionar (capítulo 3: del 70% al 0%) y rompían el pilar 4. Ver `docs/balance-veneno-fuego.md` |
 | 2026-12-17 | Sprint 08: el principal ajusta los datos con el bot. Capítulo 2: 7 cofres y Tesorero de 15. Capítulo 3: Chamán de 33. Capítulo 5: mata 32. Capítulo 6: Rey de 70. Hay movimientos de estrella por capítulo (`star_moves`). El interruptor de Veneno y Pergamino está implementado, la tienda puede tener una cuarta oferta (un objeto de efecto) y la partida pasa a v9 (la v7 y la v8 cargan con lo comprado encendido). Capítulo 4: tope de horda 5 (antes 6) y más goblins de 4 y 8, para que la estrella de vida discrimine (3★ del 1% al 19% de las victorias del bot) |
+| 2026-12-17 | Revisión final del sprint 08. El veneno del Envenenador dura 3 movimientos (`POISON_TURNS`), como el del jugador, y no «mientras viva» el goblin: así se midió el balance. La estrella de rapidez es «en N movimientos o menos». Quien tenía abierta la Antorcha con XP conserva la Bomba, que ocupa su hueco |

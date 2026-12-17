@@ -133,7 +133,7 @@ func _milestones_block(ids: Array) -> Control:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override(&"separation", 6)
 		var l := Label.new()
-		l.text = EndlessMilestones.label(m)
+		l.text = MilestonesPanel.label(m)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.add_theme_font_size_override(&"font_size", 14)

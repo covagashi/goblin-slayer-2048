@@ -9,7 +9,7 @@ Comandos (`tools/dev.sh`):
 - `e2e`: `tools/e2e.sh`.
 - `fotos`: capturas de QA con `tools/screenshot.sh`.
 
-Capturas de tienda: `godot -- qa=store_shots` (ver `store/README.md`). Arte: `tools/generate_*.py` y `tools/verify_pixel_art.py`. Sonido: `tools/generate_sfx.py`. Textos: `assets/i18n/translations.csv` (inglés, español, portugués de Brasil, francés, alemán e italiano). En el código solo van claves, y toda clave nueva lleva los 6 idiomas.
+Capturas de tienda: `tools/dev.sh tiendas` (ver `store/README.md`). Arte: `tools/generate_*.py` y `tools/verify_pixel_art.py`. Sonido: `tools/generate_sfx.py`. Textos: `assets/i18n/translations.csv` (inglés, español, portugués de Brasil, francés, alemán e italiano). En el código solo van claves, y toda clave nueva lleva los 6 idiomas.
 
 Diseño: `docs/game-bible.md` (manda sobre el código). Reglas con las cifras del motor: `docs/reglas.md`. Plan: `docs/roadmap.md`.
 

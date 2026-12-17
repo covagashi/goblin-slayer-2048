@@ -124,7 +124,7 @@ Historia son seis capítulos. Cada uno es una partida independiente: vida llena 
 | 5 Campamento de Guerra | 32 muertes | 7 | 50 | 52, 102, 152 | 156 | 2 (51), 4 (30), 8 (15), 16 (4); cofre 4% | 30, horda ×2 cada 14 |
 | 6 Trono Goblin | crear un Goblin(128) | 8 | 46 | 48, 94, 140 | 162 | 2 (53), 4 (30), 8 (14), 16 (3); cofre 4% | 70, bloqueo cada 6 |
 
-**Diferencias con la game bible** (la bible da el primer borrador; las cifras de arriba salen del bot y quedan dentro de ±30% en la vida del jefe): capítulo 2 pide 7 cofres (la bible, 5) y su jefe tiene 15 de vida (18); capítulo 3, jefe de 33 (31); capítulo 5 pide 32 muertes (30); capítulo 6, jefe de 70 (58) y menos goblins altos; capítulo 4, tope de horda 5 (la bible, 6) y más goblins de 4 y 8, para que llegue al jefe con unos 15 HP y la estrella de vida cuente. Las vidas del jefe del capítulo 4 (24) y 5 (30) son las de la bible. Los cambios sirven para que el capítulo dure más sin cambiar la dificultad.
+**Respecto al primer borrador de la game bible**, el bot obligó a cambiar varias cifras. La bible ya recoge las nuevas: capítulo 2 con 7 cofres y jefe de 15; capítulo 3 con jefe de 33; capítulo 4 con tope 5 y más goblins de 4 y 8; capítulo 5 con 32 muertes; capítulo 6 con jefe de 70. Sirven para que los capítulos duren más sin que cambie la dificultad, y para que en el capítulo 4 cuente la estrella de vida.
 
 La 3.ª estrella de cada capítulo es la de velocidad y está calibrada para que la consiga alrededor de un tercio de las victorias del bot greedy. En el capítulo 4 el objetivo (4 hordas) fija cuándo sale el jefe (movimiento 136), así que esa estrella solo se decide por lo rápido que se mata al jefe.
 
@@ -292,7 +292,7 @@ El perfil guarda `profile_version` (2), las mejores estrellas de cada capítulo 
 
 Un perfil sin `profile_version` es de la versión 1 (XP y mejoras) y se migra una sola vez (`SaveManager._migrate_profile()`):
 
-- **Se mantienen** los objetos abiertos con XP (Escudo, Bomba, Veneno, Cuerda y Pergamino), aunque no lleguen al número de estrellas (`legacy_unlocks`). El desbloqueo de la Antorcha no se devuelve.
+- **Se mantienen** los objetos abiertos con XP (Escudo, Bomba, Veneno, Cuerda y Pergamino), aunque no lleguen al número de estrellas (`legacy_unlocks`). Quien tenía abierta la Antorcha conserva la Bomba, que ocupa su hueco.
 - **Se descartan** la XP y las mejoras de estadísticas (sin reembolso).
 - **Se borra** la partida en curso.
 - **Los récords** del `leaderboard` antiguo pasan a `classic_records`, de solo lectura.

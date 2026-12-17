@@ -267,7 +267,7 @@ func _qa_hooks() -> void:
 
 func _notification(what: int) -> void:
 	# Mobile: keep the run snapshot fresh when the app goes to background
-	if what == NOTIFICATION_APPLICATION_PAUSED and not _rs.over and not _grid.is_empty():
+	if what == NOTIFICATION_APPLICATION_PAUSED and SaveManager.may_snapshot_on_pause(_rs.over, _grid.is_empty(), _modal_open):
 		SaveManager.save_run(_grid, _rs)
 
 
@@ -324,11 +324,10 @@ const LOG_TONES := {
 	&"log_bomb_death": &"good", &"log_bomb_damage": &"warn", &"log_overcrowding_damage": &"danger",
 	&"log_goblin_survived": &"warn", &"log_chest_vanished": &"dim",
 	&"log_shop_disappeared": &"dim",
-	&"log_level_up_combine": &"good", &"log_level_up_kills": &"good",
+	&"log_level_up_kills": &"good",
 	&"log_heal": &"good", &"log_goblin_poisoned": &"good",
 	&"log_poison_death": &"good", &"log_splash_death": &"good",
 	&"log_fire_scroll_trigger": &"good", &"log_horde_blocked": &"good",
-	&"log_overcrowding_resist": &"good",
 	&"log_boss_appeared": &"danger", &"log_boss_pending": &"warn", &"log_boss_hit": &"good", &"log_boss_slain": &"gold",
 	&"log_boss_fake_chest": &"warn", &"log_fake_chest_hit": &"danger", &"log_boss_summon": &"warn",
 	&"log_boss_poison": &"danger", &"log_toxic_sting": &"danger", &"log_boss_double_horde": &"danger",
@@ -343,7 +342,11 @@ func _handle_event(e: Dictionary) -> void:
 		_pending_hints.append(hint)
 	match e.type:
 		&"log":
-			_rs.add_log(tr(e.key).format(e.get("args", {})), LOG_TONES.get(e.key, &"info"))
+			var log_args: Dictionary = e.get("args", {})
+			if log_args.has("name_key"):   # the engine passes keys, the view translates them
+				log_args = log_args.duplicate()
+				log_args["name"] = tr(log_args["name_key"])
+			_rs.add_log(tr(e.key).format(log_args), LOG_TONES.get(e.key, &"info"))
 		&"merge":
 			AudioManager.play_sfx(&"merge")
 			SignalBus.haptic.emit(0.3)
@@ -759,7 +762,7 @@ func _check_milestones() -> void:
 		var m := EndlessMilestones.by_id(id)
 		AudioManager.play_sfx(&"levelup", 1.2)
 		SignalBus.haptic.emit(0.6)
-		_rs.add_log(tr(&"log_milestone_endless").format({"name": EndlessMilestones.label(m), "n": int(m.stars)}), &"gold")
+		_rs.add_log(tr(&"log_milestone_endless").format({"name": MilestonesPanel.label(m), "n": int(m.stars)}), &"gold")
 		_milestone_banners.append({"milestone": m})
 	if not res.new.is_empty():
 		_next_milestone_banner()
@@ -813,7 +816,7 @@ func _build_milestone_banner(m: Dictionary) -> Control:
 	root.add_child(head)
 	var line := Label.new()
 	line.name = &"MilestoneName"
-	line.text = EndlessMilestones.label(m)
+	line.text = MilestonesPanel.label(m)
 	line.position = Vector2(54, 22)
 	line.size = Vector2(250, 22)
 	line.add_theme_font_size_override(&"font_size", 17)

@@ -1,6 +1,6 @@
 # Sprint 08 · Idiomas, ajuste final y App Store
 
-**Estado:** activo (desde el 2026-12-17).
+**Estado:** terminado a falta de la subida y la prueba del autor (2026-12-17).
 
 ## Objetivo
 
@@ -17,10 +17,10 @@ Dejar el rework listo para publicar.
 - [x] Revisión de los textos nuevos en los 6 idiomas (dudas de terminología para el autor en el devlog)
 - [x] `docs/reglas.md` reescrito entero con las cifras del motor nuevo
 - [x] Textos de la tienda (`store/listings.json`) al día con el rework (las capturas, en el sprint 09)
-- [ ] Build para TestFlight y prueba del autor en el iPhone
+- [x] Build para TestFlight (IPA 1.1 (2) en `exports/`; la subida y la prueba en el iPhone, del autor)
 
 ## Hecho cuando
 
 - [x] `tools/dev.sh test` y `e2e` en verde
-- [ ] Revisión final del `revisor` sin fallos graves
+- [x] Revisión final del `revisor` sin fallos graves
 - [ ] El autor ha jugado los 6 capítulos en el iPhone

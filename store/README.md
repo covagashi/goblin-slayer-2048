@@ -11,30 +11,60 @@ review has been performed yet.
 
 ## Screenshots
 
-Run from the project root with a graphical Godot session:
+### Raw game screens (localization review)
 
 ```sh
 godot -- qa=locale_visuals
 ```
 
 This captures 14 actual game screens per language under
-`exports/store/screenshots/{en,es,pt_BR,fr,de,it}/`. QA uses a separate save file,
-so interrupted captures cannot overwrite player progress. Use `menu.png`, `gameplay.png` and the unlocks screen as the initial
-store selection; the remaining images support localization review. Images contain
-the localized interface itself, with no additional promotional text overlays.
+`exports/store/screenshots/{en,es,pt_BR,fr,de,it}/`. QA uses a separate save file, so interrupted captures cannot
+overwrite player progress. These are game-viewport previews for localization review, not store images.
 
-The captures are game-viewport previews. App Store Connect screenshots are generated with:
+### Store images (App Store and Google Play)
+
+One command makes everything, in the 6 languages, from the project root (it opens a Godot window for about two
+minutes, then composes in about 20 seconds):
 
 ```sh
-godot -- qa=store_shots
+tools/dev.sh tiendas            # Godot (raw material) + compositor
+tools/dev.sh tiendas componer   # only the compositor, from the raw material already in exports/store/raw/
 ```
 
-That writes 10 screens in Spanish and English:
+The design lives in `docs/arte/capturas-tienda.md`. 7 shots, one idea each: merge, boss, horde warning, shop, chapters,
+Endless, golden goblins and skins.
 
-- iPhone 6.5-inch, 1284×2778: `exports/store/appstore/iphone-6.5/{es,en}/`
-- iPad 13-inch, 2064×2752: `exports/store/appstore/ipad-13/{es,en}/`
+1. `godot -- qa=store_raw` (scenario `store_raw` of `src/qa/qa_runner.gd`) stages the 7 scenes with the real game and
+   saves `exports/store/raw/<locale>/<NN-id>/`: `phone.png` (1032x2237), `tablet.png` (1560x2080), the crops of a 5x pass
+   (`hero.png`, `callout.png`, `skin_<id>.png`) and `rects.json`. Its checks print `[E2E] FAIL` if a scene does not show
+   what it must (kills, forecast, banner...). To debug: `godot -- qa=store_raw raw_locale=en raw_scene=03`.
+2. `tools/store_shots.py` (PIL + numpy) draws the wall, the pixel phone or tablet frame, the headline and the protagonists
+   over each screen. It fails if a headline does not fit, a cell of `store/headlines.csv` is empty, the raw material is
+   missing or has the wrong size, or an output is not exactly the right size and RGB with no alpha.
+   `python3 tools/store_shots.py --locale en --shot 03` composes just a part and keeps the other outputs.
 
-The 13-inch set is the one App Store Connect requires before review when the app runs on iPad. Upload those PNGs to the iPad 13-inch screenshot slot (portrait). On a wide screen the phone layout stays centered on the stone floor, which is the framing in the iPad captures. Generated captures and APKs stay under the gitignored `exports/` directory.
+Output, under the gitignored `exports/store/` (a previous `appstore/`, `play/` and `contact/` are deleted first):
+
+| Folder | Size | Upload to |
+|---|---|---|
+| `appstore/iphone-6.9/<locale>/NN-id.png` | 1320x2868 | App Store Connect, iPhone 6.9" display (portrait) |
+| `appstore/ipad-13/<locale>/NN-id.png` | 2064x2752 | App Store Connect, iPad 13" display (portrait). Required before review when the app runs on iPad. The frame is a tablet one on purpose: an iPhone in an iPad shot is rejected (guideline 2.3.3) |
+| `play/phone/<locale>/NN-id.png` | 1080x1920 | Play Console, Store listing, Phone screenshots |
+| `play/feature-graphic.png` | 1024x500 | Play Console, Store listing, Feature graphic (one image, not localized) |
+| `contact/{iphone-6.9,ipad-13,play-phone}.png` | 1/5 | Not uploaded: one row per language, one column per shot, for review |
+
+`<locale>` is `en-US`, `es-ES`, `pt-BR`, `fr-FR`, `de-DE` or `it-IT`: in App Store Connect each folder goes to its
+language; in Play Console, to the matching translation of the listing. Upload the 7 shots in numeric order.
+
+#### Editing the headlines
+
+`store/headlines.csv` has one row per shot and one column per language. A `|` is the line break (always two lines). Write
+them in sentence case: the compositor upper-cases them. At most 16 characters per line is the aim; more than 19 makes the
+compositor fail. In French put a no-break space (U+00A0) before ":". After editing, `tools/dev.sh tiendas componer`
+re-renders everything (no Godot needed).
+
+The shots are generated, never retouched by hand: edit the scene in `qa_runner.gd` or the layout in `store_shots.py` and
+run the command again. Generated captures and APKs stay under the gitignored `exports/` directory.
 
 ## Privacy policy
 

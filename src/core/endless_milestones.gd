@@ -33,14 +33,14 @@ static func is_known(id: StringName) -> bool:
 	return not by_id(id).is_empty()
 
 
-## "Create a Goblin 128", "Survive 20 hordes"...: the one line that names a milestone (the screens and the notice use it).
-static func label(m: Dictionary) -> String:
-	var key: StringName = &"milestoneKill"
+## Translation key of the line that names a milestone ("Create a Goblin {n}", "Survive {n} hordes"...). It takes the
+## parameter `{"n": m.count}`; the view translates and formats it (`MilestonesPanel.label`): the engine never translates.
+static func label_key(m: Dictionary) -> StringName:
 	match m.type:
-		T_HORDES: key = &"milestoneHordes"
-		T_RANK: key = &"obj_reach_rank"
-		T_SCORE: key = &"milestoneScore"
-	return TranslationServer.translate(key).format({"n": int(m.count)})
+		T_HORDES: return &"milestoneHordes"
+		T_RANK: return &"obj_reach_rank"
+		T_SCORE: return &"milestoneScore"
+	return &"milestoneKill"
 
 
 ## The number a run has toward this milestone.

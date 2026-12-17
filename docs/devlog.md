@@ -2,6 +2,43 @@
 
 Entradas de la más reciente a la más antigua. Cada sesión añade una arriba.
 
+## 2026-12-17 — Sprints 08 (cierre) y 09, capturas de tienda: terminados a falta de subida
+
+**Hecho**
+- **Revisión final del `revisor`:** ningún fallo grave. Arreglos (`sistemas`):
+  - El IPA ya no lleva `build/`, `tests/`, `tools/` ni `docs/`: el paquete pasa de 25 a 13 MB.
+  - Ya no se puede comprar de más pasando a segundo plano con la tienda abierta: no se guarda mientras hay un panel abierto.
+  - El perfil v1 con la Antorcha abierta conserva la Bomba, y el test usa ahora las claves reales del v1.
+  - Los botones del tutorial miden 44 px.
+  - El motor ya no traduce: pasa claves (nombre del jefe e hitos).
+  - `GOBLIN_SHIFT_ISOLATED` solo funciona en builds de depuración.
+  - Fuera las claves muertas `bossHud`, `bossHudNone` y `fakeChest`.
+  - El texto del veneno del jefe dice ahora «durante 3 movimientos», en los 6 idiomas.
+  - La bible recoge con fecha cómo dura de verdad el veneno y la estrella «en N movimientos o menos».
+- **Fallo intermitente del e2e en los mensajes:** el jefe caía al azar en una casilla que luego se pisaba. Ahora va en una casilla fija.
+- **IPA 1.1 (build 2)** en `exports/goblin-shift.ipa`, firmado con Apple Distribution (238TSTD52B), **sin subir**. En App Store Connect, la 1.0 (1) ya está a la venta.
+  - Fue necesario cambiar `code_sign_identity_release` a «Apple Development»: la firma automática chocaba con la identidad manual. Al exportar para App Store, Xcode vuelve a firmar con la de distribución.
+- **Sprint 09:**
+  - Guion y estilo del `director-arte` en `docs/arte/capturas-tienda.md`. Tres rondas de revisión; aprobado.
+  - El escenario `store_raw` sustituye a `store_shots`; el compositor es `tools/store_shots.py` y los titulares están en `store/headlines.csv`.
+  - `tools/dev.sh tiendas` (unos 140 s) genera 7 tomas × 6 idiomas × 3 tallas, más el gráfico de funciones de Play y las hojas de contacto en `exports/store/contact/`.
+
+**Verificado**
+- `tools/dev.sh test`: 702 pasan, 0 fallos.
+- `tools/e2e.sh`: 43 escenarios, 0 fallos.
+- `store_raw`: 0 fallos.
+- IPA: versión, bundle y firma comprobados con `plutil` y `codesign`.
+- Bot de la revisión (greedy, 200 por capítulo, `none`): 97 / 78,5 / 73 / 53,5 / 50,5 / 43. Coincide con la tabla del sprint 08 dentro del ruido.
+
+**Queda (del autor)**
+- Confirmar la regla del interruptor de Veneno y Pergamino.
+- Elegir la versión: 1.1 (2) es una propuesta.
+- Dar el visto bueno para subir a TestFlight.
+- Jugar los 6 capítulos en el iPhone.
+- Subir las capturas a App Store Connect y a Google Play.
+- Las dudas de terminología del sprint 08.
+- Quitar la entrada `goblin` de `~/codigo/store-shots/make_shots.py`, que ahora está duplicada.
+
 ## 2026-12-17 — Sprint 08, ajuste final y publicación: casi terminado
 
 **Hecho**

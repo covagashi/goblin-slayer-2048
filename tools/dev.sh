@@ -9,6 +9,8 @@
 #                                   endless[:cfg] juega Infinito (cfg: none|all, por defecto all); BOT_ENDLESS_JSON=<archivo> sustituye la curva de data/endless.json
 #   e2e                             tools/e2e.sh
 #   fotos                           tools/screenshot.sh
+#   tiendas [componer]              capturas de tienda: Godot saca el material en bruto (qa=store_raw, con ventana) y tools/store_shots.py
+#                                   compone todo en exports/store/; `componer` salta Godot y solo recompone. Ver store/README.md
 set -euo pipefail
 cd "$(dirname "$0")/.."
 GODOT="${GODOT:-godot}"
@@ -41,8 +43,28 @@ case "${1:-}" in
 	fotos)
 		tools/screenshot.sh "${@:2}"
 		;;
+	tiendas)
+		if [[ "${2:-}" != "componer" ]]; then
+			ensure_import
+			mkdir -p build exports/store
+			rm -rf exports/store/raw
+			log=build/store_raw.log
+			echo "Godot: material en bruto (se abre una ventana; unos minutos)..."
+			set +e +o pipefail
+			"$GODOT" --path . -- qa=store_raw 2>&1 | tee "$log" | grep --line-buffered -E '^\[store_raw\] (en|es|pt_BR|fr|de|it) 01|^\[store_raw\] done'
+			code=${PIPESTATUS[0]}
+			set -e -o pipefail
+			if [[ "$code" -ne 0 ]] || grep -Eq '\[E2E\] FAIL|SCRIPT ERROR|Parse Error|^ERROR:' "$log"; then
+				grep -E '\[E2E\] FAIL|SCRIPT ERROR|Parse Error|^ERROR:' "$log" || true
+				echo "FALLO en el material en bruto (log: $log)"
+				exit 1
+			fi
+			grep -E '\[E2E\] store_raw =>' "$log"
+		fi
+		python3 tools/store_shots.py
+		;;
 	*)
-		sed -n '2,13p' "$0"
+		sed -n '2,15p' "$0"
 		exit 1
 		;;
 esac

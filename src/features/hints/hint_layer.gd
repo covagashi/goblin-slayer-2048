@@ -111,7 +111,7 @@ func _small_button(button_name: StringName, text: String) -> Button:
 	b.name = button_name
 	b.text = text
 	b.add_theme_font_size_override(&"font_size", 15)
-	b.custom_minimum_size = Vector2(0, 30)
+	b.custom_minimum_size = Vector2(0, 44)   # a comfortable touch target
 	b.focus_mode = Control.FOCUS_NONE
 	return b
 

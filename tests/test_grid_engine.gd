@@ -249,6 +249,7 @@ func _init() -> void:
 	_test_offers_keep_basics()
 	await _test_save_manager()
 	await _test_profile_migration()
+	_test_pause_snapshot()
 	_test_chapter_data()
 	_test_objectives()
 	_test_stars()
@@ -954,12 +955,17 @@ func _test_save_manager() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path))
 
 
-## An old profile file, written the way the old SaveManager wrote it (XP, upgrades, leaderboard, a run of version 6).
-func _old_profile(path: String, with_run: bool, run_mode: String = "story") -> void:
+## An old (v1) profile file, written the way the old SaveManager wrote it: XP, upgrades under their real v1 keys
+## (the Bomb's slot was `unlockTorch`), the leaderboard and a run of version 1 (no chapter, boss or horde fields).
+func _old_profile(path: String, with_run: bool, run_mode: String = "story", unlocks: Dictionary = {}) -> void:
 	var cfg := ConfigFile.new()
+	var upgrades := {&"maxHp": 3, &"baseDamage": 2, &"powerupFreq": 1, &"attackTimer": 2, &"xpBonus": 1, &"startGold": 3,
+		&"overcrowdingResist": 1}
+	if unlocks.is_empty():
+		unlocks = {&"unlockSword": 1, &"unlockTorch": 1, &"unlockShield": 1, &"unlockHealthPotion": 1}
+	upgrades.merge(unlocks)
 	cfg.set_value("meta", "total_xp", 4321)
-	cfg.set_value("meta", "upgrades", {&"maxHp": 3, &"baseDamage": 2, &"powerupFreq": 1, &"attackTimer": 2, &"xpBonus": 1, &"startGold": 3,
-		&"unlockBomb": 1, &"unlockShield": 1, &"unlockSword": 1, &"unlockHealthPotion": 1, &"unlockTorch": 1, &"overcrowdingResist": 1})
+	cfg.set_value("meta", "upgrades", upgrades)
 	cfg.set_value("meta", "leaderboard", [
 		{"score": 5000, "kills": 80, "xp": 1500, "time": 400, "date": "2026-09-01"},
 		{"score": 4000, "kills": 70, "xp": 1200, "time": 520, "date": "2026-09-05"},
@@ -968,14 +974,25 @@ func _old_profile(path: String, with_run: bool, run_mode: String = "story") -> v
 	cfg.set_value("settings", "music_volume", 0.5)
 	if with_run:
 		cfg.set_value("run", "data", {
-			"version": 6, "mode": run_mode, "chapter": 1 if run_mode == "story" else 0, "elapsed": 90, "score": 40, "gold": 30, "hp": 15, "max_hp": 35,
-			"moves": 12, "level": 1, "kills": 3, "kills_since": 3, "run_xp": 55, "streak": 0, "milestones": [], "items": ["sword"], "dmg": 1, "dr": 0,
-			"poison": false, "fire": false, "ropes": 0, "bombs": 0, "horde_hits": 0, "horde_cap_fixed": 0, "chests_opened": 0, "purchases": 0, "best_rank": 4,
+			"version": 1, "mode": run_mode, "elapsed": 90, "score": 40, "gold": 30, "hp": 15, "max_hp": 35,
+			"moves": 12, "level": 1, "kills": 3, "kills_since": 3, "run_xp": 55, "streak": 0, "milestones": [], "items": ["sword", "torch"],
+			"dmg": 1, "dr": 0, "torch": true, "poison": false, "fire": false, "ropes": 0,
 			"upgrades": {"maxHp": 3},
-			"tiles": [{"kind": 0, "value": 4, "hp": 2, "max_hp": 2, "row": 0, "col": 0}],
-			"boss": {"phase": 0, "countdown": 0, "double": false},
+			"tiles": [{"kind": 0, "value": 4, "hp": 2, "max_hp": 2, "poisoned": 0, "golden": false, "variant": "", "turns": 0, "row": 0, "col": 0}],
 		})
 	cfg.save(path)
+
+
+## Going to the background saves the run, except with a modal (the shop) open: otherwise a purchase made there would be
+## saved while the shop tile is still on the board and could be bought again after resuming.
+func _test_pause_snapshot() -> void:
+	var sm: Node = root.get_node_or_null("SaveManager")
+	if sm == null:
+		_check(false, "pause: SaveManager autoload is available to the tests")
+		return
+	_check(sm.may_snapshot_on_pause(false, false, false), "pause: a run in progress is saved when the app goes to the background")
+	_check(not sm.may_snapshot_on_pause(false, false, true), "pause: not with the shop (any modal) open: the saved run stays as it was before the panel")
+	_check(not sm.may_snapshot_on_pause(true, false, false) and not sm.may_snapshot_on_pause(false, true, false), "pause: a finished run or an empty board is not saved")
 
 
 ## Profile 2: the old profile (XP, upgrades, leaderboard, run in progress) migrates once, as the game bible says.
@@ -995,7 +1012,7 @@ func _test_profile_migration() -> void:
 	sm.load_all()
 	_check(sm.profile_version == 2, "migration: the profile is now version 2")
 	_check(not "total_xp" in sm and not "upgrades" in sm, "migration: the XP and the stat upgrades are not in the profile any more")
-	_check(sm.legacy_unlocks == {"bomb": true, "shield": true}, "migration: the objects bought with XP stay (Bomb, Shield); Sword and Potion are default, the Torch is gone")
+	_check(sm.legacy_unlocks == {"bomb": true, "shield": true}, "migration: the objects bought with XP stay (the v1 unlockTorch is the Bomb's slot, plus Shield); Sword and Potion are default")
 	_check(sm.item_unlocked(&"bomb") and sm.item_unlocked(&"shield") and not sm.item_unlocked(&"rope"), "migration: they are open although there are 0 stars (Bomb needs 3, Shield 2)")
 	_check(sm.total_stars() == 0, "migration: the XP did not turn into stars")
 	_check(sm.unlocked_items() == {&"bomb": true, &"shield": true}, "migration: the open set is what the engine gets")
@@ -1019,6 +1036,16 @@ func _test_profile_migration() -> void:
 	sm.record_chapter_win(2, 2)
 	_check(sm.total_stars() == 3 and sm.item_unlocked(&"bomb") and sm.item_unlocked(&"shield"), "migration: stars add on top of the kept items")
 	_check(win.unlocked.is_empty(), "migration: a kept item is not announced as new")
+
+	# --- Only the v1 Bomb slot (unlockTorch) bought: the Bomb stays open; the other real v1 keys map as before ---------
+	DirAccess.remove_absolute(abs_path)
+	_old_profile(test_path, false, "story", {&"unlockTorch": 1})
+	sm.load_all()
+	_check(sm.legacy_unlocks == {"bomb": true} and sm.item_unlocked(&"bomb") and sm.total_stars() == 0, "migration: unlockTorch of a v1 profile keeps the Bomb open")
+	DirAccess.remove_absolute(abs_path)
+	_old_profile(test_path, false, "story", {&"unlockPoison": 1, &"unlockRope": 1, &"unlockFireScroll": 1})
+	sm.load_all()
+	_check(sm.legacy_unlocks == {"poison": true, "rope": true, "fireScroll": true}, "migration: the v1 Poison, Rope and Fire Scroll unlocks stay open")
 
 	# --- An old run of Endless is deleted too, and Endless stays open -----------------------
 	DirAccess.remove_absolute(abs_path)
@@ -1638,6 +1665,7 @@ func _test_boss_appears() -> void:
 	_check(res.grid[boss.row][boss.col] == boss, "boss appears: its tile knows where it stands")
 	var logs := _events_of_type(res.events, &"log").filter(func(e): return e.key == &"log_boss_appeared")
 	_check(logs.size() == 1, "boss appears: the notice is in the log")
+	_check(logs[0].args.get("name_key", &"") == chapter.boss_name_key() and not logs[0].args.has("name"), "boss appears: the engine passes the name's key, the view translates it")
 	# It appears once.
 	var res2 := engine.move(res.grid, &"up", rs, unlocked)
 	_check(_events_of_type(res2.events, &"boss_spawn").is_empty() and _count_kind(res2.grid, BoardTile.Kind.BOSS) == 1, "boss appears: only once")
@@ -2679,7 +2707,7 @@ func _test_endless_milestones() -> void:
 	_check(seen.size() == GoblinSkins.ALL.size(), "skins: no two skins share a palette swap")
 	_check(Fx.skin_material(&"classic") == null and Fx.skin_material(&"ember") != null and Fx.skin_material(&"ember") == Fx.skin_material(&"ember") and Fx.skin_material(&"nope") == null, "skins: the classic skin has no material, the others one each")
 	for m in EndlessMilestones.LIST:
-		var line := EndlessMilestones.label(m)
+		var line := TranslationServer.translate(EndlessMilestones.label_key(m)).format({"n": int(m.count)})   # what MilestonesPanel.label shows
 		_check(line != "" and not line.contains("milestone") and not line.contains("{n}") and line.contains(str(int(m.count))), "milestones: %s has a readable line (%s)" % [m.id, line])
 
 

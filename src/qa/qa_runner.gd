@@ -144,7 +144,7 @@ func _run_scenario(scenario: StringName) -> void:
 		&"i18n": _s_i18n()
 		&"locale_layout": await _s_locale_layout()
 		&"locale_visuals": await _s_locale_visuals()
-		&"store_shots": await _s_store_shots()
+		&"store_raw": await _s_store_raw()
 		&"chaos": await _s_chaos(&"story")
 		&"chaos_endless": await _s_chaos(&"endless")
 		&"menu_cycle": await _s_menu_cycle()
@@ -2287,31 +2287,6 @@ func _collect_overflow(root: Node, failures: Array[String]) -> void:
 		_collect_overflow(child, failures)
 
 
-const _STORE_SHOTS: Array[StringName] = [
-	&"menu", &"gameplay", &"horde", &"unlocks", &"shop",
-	&"howto", &"gameover", &"leaderboard", &"language", &"audio",
-]
-const _STORE_NAMES := {
-	&"menu": "01-menu",
-	&"gameplay": "02-gameplay",
-	&"horde": "03-horde",
-	&"unlocks": "04-unlocks",
-	&"shop": "05-shop",
-	&"howto": "06-howto",
-	&"gameover": "07-gameover",
-	&"leaderboard": "08-leaderboard",
-	&"language": "09-language",
-	&"audio": "10-audio",
-}
-# App Store Connect sizes. iPad layout is the expanded 13-inch portrait viewport
-# (2064×2752 over the 852-tall design), so the phone column centers like on device.
-const _STORE_DEVICES: Array[Dictionary] = [
-	{"id": "iphone-6.5", "pixels": Vector2i(1284, 2778), "layout": Vector2(393, 852)},
-	{"id": "ipad-13", "pixels": Vector2i(2064, 2752), "layout": Vector2(639, 852)},
-]
-var _store_hold := false
-var _store_id := "iphone-6.5"
-var _store_pixels := Vector2i(1284, 2778)
 var _store_vp: SubViewport
 
 
@@ -2346,41 +2321,412 @@ func _mount_store_viewport(pixels: Vector2i, layout: Vector2) -> void:
 	await get_tree().process_frame
 
 
-func _s_store_shots() -> void:
-	# The desktop window cannot reach these pixel sizes; render them in a SubViewport.
-	_store_hold = true
-	for device in _STORE_DEVICES:
-		_store_id = device.id
-		_store_pixels = device.pixels
-		await _mount_store_viewport(device.pixels, device.layout)
-		await _s_locale_layout(true, false, [&"es", &"en"])
+# ---------------------------------------------------------------------------
+# Store raw material (sprint 09). The compositor (tools/store_shots.py) turns it into the store images.
+# `godot -- qa=store_raw` renders, per language and scene, exports/store/raw/<locale>/<NN-id>/:
+#   phone.png (1032x2237 over a 393x852 layout), tablet.png (1560x2080 over 639x852), the crops of the 5x pass
+#   (hero.png, callout.png, skin_<id>.png) and rects.json (the layout rects of every prop, per pass).
+# Debug: `raw_locale=en` and `raw_scene=03` limit the run. The spec is docs/arte/capturas-tienda.md.
+# ---------------------------------------------------------------------------
+
+const _RAW_DIR := "res://exports/store/raw"
+const _RAW_LOCALES: Array[StringName] = [&"en", &"es", &"pt_BR", &"fr", &"de", &"it"]
+const _RAW_SCENES: Array[String] = ["01-merge", "02-boss", "03-horde", "04-shop", "05-chapters", "06-endless", "07-golden"]
+const _RAW_PASSES: Array[Dictionary] = [
+	{"id": "phone", "pixels": Vector2i(1032, 2237), "layout": Vector2(393, 852)},
+	{"id": "tablet", "pixels": Vector2i(1560, 2080), "layout": Vector2(639, 852)},
+	{"id": "x5", "pixels": Vector2i(1965, 4260), "layout": Vector2(393, 852)},
+]
+const _RAW_SCALE := 5.0   # the 5x pass: pixels per layout unit
+const _RAW_SKINS: Array[StringName] = [&"frost", &"violet", &"royal"]
+const _RAW_MILESTONES: Array[String] = ["rank_128", "kill_300", "hordes_20", "rank_256"]
+
+
+func _s_store_raw() -> void:
+	# The desktop window cannot reach these pixel sizes; every pass renders in a SubViewport.
+	var started := Time.get_ticks_msec()
+	var only_locale := ""
+	var only_scene := ""
+	for a in OS.get_cmdline_user_args():
+		if String(a).begins_with("raw_locale="):
+			only_locale = String(a).trim_prefix("raw_locale=")
+		elif String(a).begins_with("raw_scene="):
+			only_scene = String(a).trim_prefix("raw_scene=")
+	DirAccess.make_dir_recursive_absolute(_RAW_DIR)
+	# Generated store media must not be imported or included in game exports.
+	var ignore := FileAccess.open("res://exports/.gdignore", FileAccess.WRITE)
+	if ignore:
+		ignore.close()
+	for locale in _RAW_LOCALES:
+		if only_locale != "" and String(locale) != only_locale:
+			continue
+		SaveManager.language = locale
+		TranslationServer.set_locale(String(locale))
+		for scene in _RAW_SCENES:
+			if only_scene != "" and not scene.begins_with(only_scene):
+				continue
+			var dir := "%s/%s/%s" % [_RAW_DIR, String(locale), scene]
+			DirAccess.make_dir_recursive_absolute(dir)
+			var rects := {}
+			for pass_def in _RAW_PASSES:
+				await _mount_store_viewport(pass_def.pixels, pass_def.layout)
+				_raw_profile()
+				var out := {}
+				rects[pass_def.id] = out
+				await _raw_scene(scene, String(pass_def.id), dir, out)
+			var f := FileAccess.open(dir.path_join("rects.json"), FileAccess.WRITE)
+			_check(f != null, "store_raw: %s/%s rects.json" % [locale, scene])
+			if f != null:
+				f.store_string(JSON.stringify(rects, "\t"))
+				f.close()
+			print("[store_raw] %s %s (%.0f s)" % [locale, scene, (Time.get_ticks_msec() - started) / 1000.0])
+	TranslationServer.set_locale(String(_bak_lang))
+	print("[store_raw] done in %.0f s" % ((Time.get_ticks_msec() - started) / 1000.0))
+
+
+## The profile every scene shows: 11 stars of chapters (all the items and chapter 6 open), four Endless milestones, the
+## classic skin, no hints and no saved run.
+func _raw_profile() -> void:
+	_silence_hints()
+	SaveManager.chapter_stars = {1: 3, 2: 3, 3: 2, 4: 2, 5: 1}
+	SaveManager.milestones_done = {}
+	for id in _RAW_MILESTONES:
+		SaveManager.milestones_done[id] = true
+	SaveManager.selected_skin = GoblinSkins.DEFAULT
+	SaveManager.saved_run = {}
+
+
+func _raw_scene(scene: String, pass_id: String, dir: String, out: Dictionary) -> void:
+	match scene:
+		"01-merge": await _raw_01(pass_id, dir, out)
+		"02-boss": await _raw_02(pass_id, dir, out)
+		"03-horde": await _raw_03(pass_id, dir, out)
+		"04-shop": await _raw_04(pass_id, dir, out)
+		"05-chapters": await _raw_05(pass_id, dir, out)
+		"06-endless": await _raw_06(pass_id, dir, out)
+		"07-golden": await _raw_07(pass_id, dir, out)
+
+
+## What the viewport shows now, as RGB8 (the store rejects PNGs that carry alpha).
+func _raw_grab() -> Image:
+	await RenderingServer.frame_post_draw
+	var img := _store_vp.get_texture().get_image()
+	if img.get_format() != Image.FORMAT_RGB8:
+		img.convert(Image.FORMAT_RGB8)
+	return img
+
+
+func _raw_save(img: Image, path: String, expected := Vector2i.ZERO) -> void:
+	var ok := img.save_png(path) == OK
+	if expected != Vector2i.ZERO:
+		ok = ok and img.get_size() == expected
+	_check(ok, "store_raw: %s %s" % [path.trim_prefix(_RAW_DIR + "/"), img.get_size()])
+
+
+## The phone and tablet passes save the whole screen; the 5x pass saves the crops its scene asks for.
+func _raw_screen(pass_id: String, dir: String) -> void:
+	for p in _RAW_PASSES:
+		if p.id == pass_id and pass_id != "x5":
+			_raw_save(await _raw_grab(), dir.path_join(pass_id + ".png"), p.pixels)
+
+
+## Crops a layout rect out of the 5x render and saves it as `<name>.png`; the rect goes to rects.json.
+func _raw_prop(img: Image, rect: Rect2, name: String, dir: String, out: Dictionary) -> void:
+	var box := Rect2i(Vector2i((rect.position * _RAW_SCALE).round()), Vector2i((rect.size * _RAW_SCALE).round()))
+	out[name] = _raw_rect(rect)
+	_raw_save(img.get_region(box), dir.path_join(name + ".png"))
+
+
+func _raw_rect(r: Rect2) -> Array:
+	return [r.position.x, r.position.y, r.size.x, r.size.y]
+
+
+## The board's and the event log panel's layout rects go to rects.json: the compositor keeps the protagonists below the
+## board and puts the coin and the hit below the log.
+func _raw_board_rect(g: GameScene, out: Dictionary) -> void:
+	var board: Rect2 = g._board.get_global_rect()
+	var log: Rect2 = g._hud.log_rect()
+	out["board"] = _raw_rect(board)
+	out["log"] = _raw_rect(log)
+	_check(absf(log.end.y - (board.end.y + 71.0)) <= 1.0, "store_raw: the log ends 71 below the board (%.1f)" % (log.end.y - board.end.y))
+
+
+## A chapter run with the numbers every scene sets; the spawns are off so the board stays as drawn.
+func _raw_chapter(n: int, hp: int, gold: int, score: int, kills: int) -> GameScene:
+	var g := await _start_chapter(n)
+	if g == null:
+		_check(false, "store_raw: chapter %d boots" % n)
+		return null
+	g._engine.spawn_enabled = false
+	g._rs.player_hp = hp
+	g._rs.gold = gold
+	g._rs.score = score
+	g._rs.kills = kills
+	return g
+
+
+func _raw_endless(hp: int, gold: int, score: int, kills: int) -> GameScene:
+	var g := await _start(&"endless")
+	if g == null:
+		_check(false, "store_raw: endless boots")
+		return null
+	g._engine.spawn_enabled = false
+	g._rs.player_hp = hp
+	g._rs.gold = gold
+	g._rs.score = score
+	g._rs.kills = kills
+	return g
+
+
+## Puts the tiles `rows[r][c]` on the board: a value (rank), 0 for an empty cell, or a BoardTile as it is.
+## `hurt` maps "r,c" to the hit points the goblin has left.
+func _raw_board(g: GameScene, rows: Array, hurt := {}) -> void:
+	var tiles: Array = []
+	for r in 4:
+		for c in 4:
+			var cell: Variant = rows[r][c]
+			if cell is BoardTile:
+				cell.row = r
+				cell.col = c
+				tiles.append(cell)
+			elif int(cell) > 0:
+				var t := _goblin(int(cell), r, c)
+				if hurt.has("%d,%d" % [r, c]):
+					t.hp = int(hurt["%d,%d" % [r, c]])
+				tiles.append(t)
+	_set_board(g, tiles)
+
+
+## The HUD and the board catch up with the numbers just set. The Endless milestones the numbers reach count as done
+## already, so no "milestone reached" notice covers the log.
+func _raw_refresh(g: GameScene) -> void:
+	for id in EndlessMilestones.reached(g._rs):
+		SaveManager.milestones_done[String(id)] = true
+	g._rs.stats_changed.emit()
+	g._rs.items_changed.emit()
+	g._post_move()
+	g._hud.refresh()
+
+
+func _raw_01(pass_id: String, dir: String, out: Dictionary) -> void:
+	var g := await _raw_chapter(1, 17, 48, 212, 31)
+	if g == null: return
+	g._rs.kill_streak = 1
+	_raw_board(g, [[2, 2, 4, 8], [2, 2, 16, 0], [8, 4, 32, 0], [64, 0, 4, 2]])
+	# 9 moves to the horde once the swipe is played.
+	g._rs.moves_count = g._rs.moves_per_attack() - 9 - 1
+	_raw_refresh(g)
+	await _wait(0.6)
+	if pass_id == "x5":
+		var img := await _raw_grab()
+		_raw_prop(img, g._board.cell_rect_global(0, 0), "hero", dir, out)
+		return
+	out["hero"] = _raw_rect(g._board.cell_rect_global(0, 0))
+	g._on_swipe(&"left")
+	await _wait(0.18)
+	_raw_board_rect(g, out)   # the massacre banner has pushed the board down by now
+	_check(g._rs.kills == 33, "store_raw 01: two kills (%d)" % g._rs.kills)
+	_check(g._rs.kill_streak == 2, "store_raw 01: streak 2 (%d)" % g._rs.kill_streak)
+	_check(g._rs.moves_until_horde() == 9, "store_raw 01: horde in 9 (%d)" % g._rs.moves_until_horde())
+	_check(g._hud._streak_banner.visible, "store_raw 01: the massacre banner is up")
+	await _raw_screen(pass_id, dir)
+
+
+func _raw_02(pass_id: String, dir: String, out: Dictionary) -> void:
+	var g := await _raw_chapter(6, 15, 210, 3480, 48)
+	if g == null: return
+	g._rs.boss_phase = RunState.BOSS_ALIVE
+	g._rs.boss_countdown = 3
+	var wall := _special(BoardTile.Kind.BLOCKED, 2, 2)
+	wall.turns_left = 3
+	_raw_board(g, [
+		[16, 2, 64, 8],
+		[0, _boss(6, 37, 1, 1, 3), 4, 4],
+		[4, 2, wall, 8],
+		[32, 128, 2, 0]], {"0,2": 18, "3,0": 9, "3,1": 31})
+	# 4 moves to the horde once the swipe is played.
+	g._rs.moves_count = g._rs.moves_per_attack() - 4 - 1
+	_raw_refresh(g)
+	await _wait(0.6)
+	var boss_rect: Rect2 = g._board.cell_rect_global(1, 1)
+	g._on_swipe(&"left")
+	var boss := GridEngine.find_boss(g._grid)
+	_check(boss != null and boss.hp == 35, "store_raw 02: the boss is at 35 (%s)" % (boss.hp if boss != null else -1))
+	_check(g._rs.forecast_horde(g._grid).damage == 8, "store_raw 02: forecast -8 (%d)" % g._rs.forecast_horde(g._grid).damage)
+	_check(g._rs.moves_until_horde() == 4, "store_raw 02: horde in 4 (%d)" % g._rs.moves_until_horde())
+	out["hero"] = _raw_rect(boss_rect)
+	if pass_id == "x5":
+		await _wait(1.0)
+		boss_rect = g._board.cell_rect_global(1, 1)
+		var img := await _raw_grab()
+		_raw_prop(img, boss_rect, "hero", dir, out)
+		return
+	await _wait(0.2)
+	_raw_board_rect(g, out)
+	await _raw_screen(pass_id, dir)
+
+
+func _raw_03(pass_id: String, dir: String, out: Dictionary) -> void:
+	var g := await _raw_chapter(4, 14, 160, 1290, 22)
+	if g == null: return
+	_raw_board(g, [
+		[2, 4, 8, 16],
+		[32, 64, 128, 64],
+		[8, 16, 0, 4],
+		[0, 2, 0, 8]], {"1,0": 9, "1,2": 22, "1,3": 19})
+	g._rs.moves_count = g._rs.moves_per_attack() - 2
+	_raw_refresh(g)
+	await _wait(0.6)
+	var forecast: Dictionary = g._rs.forecast_horde(g._grid)
+	_check(g._rs.moves_until_horde() == 2, "store_raw 03: horde in 2 (%d)" % g._rs.moves_until_horde())
+	_check(int(forecast.damage) == g._rs.chapter.horde_cap, "store_raw 03: the warning shows the chapter cap (%d)" % int(forecast.damage))
+	_check(g._hud._forecast_label.visible and g._hud._forecast_label.text == "-%d" % int(forecast.damage), "store_raw 03: the heart reads %s" % g._hud._forecast_label.text)
+	_check(g._board._danger.visible, "store_raw 03: the board has its red frame")
+	# The crop is a little wider and taller than the row, so the "-5" does not touch the frame.
+	var row: Rect2 = g._hud.zone_rect(&"horde").grow_individual(4, 2, 4, 2)
+	_raw_board_rect(g, out)
+	out["callout"] = _raw_rect(row)
+	if pass_id == "x5":
+		var img := await _raw_grab()
+		_raw_prop(img, row, "callout", dir, out)
+		return
+	await _raw_screen(pass_id, dir)
+
+
+func _raw_04(pass_id: String, dir: String, out: Dictionary) -> void:
+	var g := await _raw_chapter(2, 18, 320, 0, 0)
+	if g == null: return
+	_raw_board(g, [
+		[4, 8, 0, 2],
+		[_special(BoardTile.Kind.CHEST, 1, 0), 16, 2, 0],
+		[0, 4, 0, 8],
+		[2, 0, 32, 4]])
+	_raw_refresh(g)
+	var shop := ShopPanel.new()
+	shop.open(g._rs, g._unlocked, g, [&"healthPotion", &"shield", &"bomb", &"poison"])
+	await _wait(0.5)
+	_check(shop.is_inside_tree(), "store_raw 04: the shop is open")
+	_raw_board_rect(g, out)
+	if pass_id != "x5":
+		await _raw_screen(pass_id, dir)
+
+
+func _raw_05(pass_id: String, dir: String, _out: Dictionary) -> void:
+	# The chapter select totals chapter AND Endless-milestone stars over the chapters' 18, so the milestones stay off
+	# here: the screen reads 11/18 (with the four milestones it would read 20/18).
+	SaveManager.milestones_done = {}
+	_main._show_chapters()
+	await _wait(0.7)
+	if pass_id == "x5":
+		return
+	var chapters := 0
+	for n in range(1, 7):
+		if SaveManager.chapter_unlocked(n):
+			chapters += 1
+	_check(chapters == 6, "store_raw 05: the 6 chapters are open (%d)" % chapters)
+	var expected := tr(&"starsTotal").format({"n": 11, "max": 18})
+	_check(_raw_has_label(_main._current, expected), "store_raw 05: the screen says %s" % expected)
+	await _raw_screen(pass_id, dir)
+
+
+func _raw_has_label(root: Node, text: String) -> bool:
+	if root is Label and (root as Label).text == text:
+		return true
+	for child in root.get_children():
+		if _raw_has_label(child, text):
+			return true
+	return false
+
+
+func _raw_06(pass_id: String, dir: String, out: Dictionary) -> void:
+	var g := await _raw_endless(12, 640, 18450, 214)
+	if g == null: return
+	for id in [&"sword", &"shield", &"bomb"]:
+		g._rs.apply_item(id)
+	g._rs.horde_hits = 23
+	g._rs.moves_count = 300
+	# 5 moves to the horde, with the interval of the hit that comes next.
+	g._rs.horde_last_move = g._rs.moves_count + 5 - g._rs.moves_per_attack()
+	_raw_board(g, [
+		[256, 128, 64, 32],
+		[8, 16, 64, 4],
+		[2, 0, 8, 2],
+		[4, 2, 0, 16]], {"0,1": 33, "1,2": 12})
+	_raw_refresh(g)
+	await _wait(0.6)
+	_check(g._rs.moves_until_horde() == 5, "store_raw 06: horde in 5 (%d)" % g._rs.moves_until_horde())
+	var tile: Rect2 = g._board.cell_rect_global(0, 0)
+	_raw_board_rect(g, out)
+	out["hero"] = _raw_rect(tile)
+	if pass_id == "x5":
+		var img := await _raw_grab()
+		_raw_prop(img, tile, "hero", dir, out)
+		return
+	await _raw_screen(pass_id, dir)
+
+
+func _raw_07(pass_id: String, dir: String, out: Dictionary) -> void:
+	_check(SaveManager.select_skin(&"ember"), "store_raw 07: the ember skin is open")
+	var g := await _raw_endless(16, 1180, 9120, 139)
+	if g == null:
+		SaveManager.selected_skin = GoblinSkins.DEFAULT
+		return
+	g._rs.horde_hits = 14
+	g._rs.moves_count = 200
+	g._rs.horde_last_move = g._rs.moves_count + 9 - g._rs.moves_per_attack()
+	var gold_tile := _goblin(8, 3, 0, true)
+	_raw_board(g, [
+		[64, 32, 16, 8],
+		[8, 4, 2, 0],
+		[0, 16, 0, 4],
+		[gold_tile, 0, 2, 0]])
+	_raw_refresh(g)
+	await _wait(0.6)
+	var tile: Rect2 = g._board.cell_rect_global(3, 0)
+	_raw_board_rect(g, out)
+	out["hero"] = _raw_rect(tile)
+	if pass_id == "x5":
+		var img := await _raw_grab()
+		_raw_prop(img, tile, "hero", dir, out)
+		await _raw_skin_props(dir)
+	else:
+		await _raw_screen(pass_id, dir)
+	# Put the skin back: the next scenes and the player's own save see the classic one.
+	SaveManager.selected_skin = GoblinSkins.DEFAULT
+
+
+## goblin-2 with the palette swap of each skin, 32x32 on a transparent background.
+func _raw_skin_props(dir: String) -> void:
+	var texture := load("res://assets/sprites/goblins/goblin-2.png") as Texture2D
+	for id in _RAW_SKINS:
+		var vp := SubViewport.new()
+		vp.size = Vector2i(32, 32)
+		vp.transparent_bg = true
+		vp.disable_3d = true
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		var rect := TextureRect.new()
+		rect.texture = texture
+		rect.size = Vector2(32, 32)
+		rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		rect.stretch_mode = TextureRect.STRETCH_SCALE
+		rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		rect.material = Fx.skin_material(id)
+		vp.add_child(rect)
+		get_tree().root.add_child(vp)
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var img := vp.get_texture().get_image()
+		vp.queue_free()
+		_check(img.get_size() == Vector2i(32, 32) and rect.material != null, "store_raw 07: skin_%s" % id)
+		_raw_save(img, dir.path_join("skin_%s.png" % id), Vector2i(32, 32))
 
 
 func _locale_capture(locale: StringName, screen: String, capture: bool) -> void:
 	# Capture after scene fades finish, with the actual portrait viewport.
-	if _store_hold and not _STORE_SHOTS.has(StringName(screen)):
-		return
 	await _wait(0.35)
 	_check_locale_layout(_main._current, "%s/%s" % [locale, screen])
 	if not capture: return
 	await RenderingServer.frame_post_draw
-	if _store_hold:
-		var img := _store_vp.get_texture().get_image()
-		# App Store Connect rejects PNGs that still carry an alpha channel.
-		if img.get_format() != Image.FORMAT_RGB8:
-			img.convert(Image.FORMAT_RGB8)
-		var folder := "res://exports/store/appstore/%s/%s" % [_store_id, String(locale)]
-		DirAccess.make_dir_recursive_absolute(folder)
-		var ignore := FileAccess.open("res://exports/.gdignore", FileAccess.WRITE)
-		if ignore:
-			ignore.close()
-		var file_name: String = _STORE_NAMES.get(StringName(screen), screen)
-		var path := folder.path_join(file_name + ".png")
-		var saved := img.save_png(path) == OK and img.get_size() == _store_pixels and img.get_format() == Image.FORMAT_RGB8
-		_check(saved, "store_shots: %s %s" % [path, img.get_size()])
-		if _store_id == "ipad-13" and screen == "menu":
-			_check(is_equal_approx(_main._content.size.x, 393.0), "store_shots: iPad column is the phone layout (%s)" % _main._content.size.x)
-		return
 	var folder := "res://exports/store/screenshots/" + String(locale)
 	DirAccess.make_dir_recursive_absolute(folder)
 	# Generated store media must not be imported or included in game exports.
@@ -2407,7 +2753,7 @@ func _s_locale_layout(capture := false, lock_phone := true, locales: Array = [])
 		SaveManager.language = locale
 		TranslationServer.set_locale(String(locale))
 		SaveManager.saved_run = {}
-		SaveManager.chapter_stars = {1: 3, 2: 2, 3: 1} if _store_hold else {1: 2, 2: 1}   # 6 stars (store) or 3: some items open, some closed
+		SaveManager.chapter_stars = {1: 2, 2: 1}   # 3 stars: some items open, some closed
 		SaveManager.classic_records = []
 		_main._show_splash()
 		await _wait(0.7)
@@ -2463,8 +2809,7 @@ func _s_locale_layout(capture := false, lock_phone := true, locales: Array = [])
 			if item.unique:
 				var id: StringName = item.id
 				g._unlocked[id] = true
-				if not _store_hold:
-					g._rs.purchased_items.append(id)
+				g._rs.purchased_items.append(id)
 		g._hud._refresh_items()
 		g._post_move()
 		await _locale_capture(locale, "gameplay", capture)
@@ -2472,7 +2817,7 @@ func _s_locale_layout(capture := false, lock_phone := true, locales: Array = [])
 		g._post_move()
 		await _locale_capture(locale, "horde", capture)
 		var shop := ShopPanel.new()
-		shop.open(g._rs, g._unlocked if _store_hold else {}, g)
+		shop.open(g._rs, {}, g)
 		shop._offers = [GoblinDB.item_by_id(&"healthPotion"), GoblinDB.item_by_id(&"fireScroll"), GoblinDB.item_by_id(&"shield")]
 		for child in shop.get_children():
 			shop.remove_child(child)
@@ -2482,9 +2827,6 @@ func _s_locale_layout(capture := false, lock_phone := true, locales: Array = [])
 		shop.queue_free()
 		await get_tree().process_frame
 		g._rs.over_reason_key = &"reason_slain"
-		if _store_hold:
-			g._rs.kills = 18
-			g._rs.start_msec = Time.get_ticks_msec() - 256 * 1000
 		var gameover := GameOverPanel.new()
 		gameover.open(g._rs, g)
 		await _locale_capture(locale, "gameover", capture)
@@ -2730,6 +3072,9 @@ func _s_first_time_hints() -> void:
 	g._hints.find_child("OkButton", true, false).pressed.emit()
 	await _wait(0.3)
 	var boss := GridEngine.find_boss(g._grid)
+	# The boss landed on a random free cell: pin it to (1, 1) so the cells below (3, 0), (3, 3), (2, 0) are never its own.
+	boss.row = 1
+	boss.col = 1
 	var fake := _special(BoardTile.Kind.CHEST, 3, 0)
 	fake.fake = true
 	_set_board(g, [boss, fake, _goblin(2, 3, 3)])

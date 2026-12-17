@@ -37,7 +37,7 @@ const BOMB_SPLASH_DAMAGE := 1   # Bomb: damage to each orthogonally adjacent gob
 const HORDE_WARNING_MOVES := 3
 # --- Bosses (the numbers per chapter live in data/chapters/*.json, "boss") --------
 const BOSS_FAKE_CHEST_DAMAGE := 3   # HP lost when a goblin is pushed into a fake chest
-const BOSS_TOXIC_DAMAGE := 1        # HP lost per move while a goblin poisoned by the boss lives
+const BOSS_TOXIC_DAMAGE := 1        # HP lost per move while a goblin poisoned by the boss stays poisoned
 const BOSS_BLOCK_TURNS := 3         # moves a blocked cell stays blocked
 const BOSS_SUMMON_RANK := 4         # rank of the goblins the boss summons
 const BOSS_SUMMON_COUNT := 2

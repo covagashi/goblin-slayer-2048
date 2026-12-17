@@ -54,7 +54,8 @@ func _ready() -> void:
 			break
 	# tools/dev.sh (tests, bot), tools/e2e.sh and tools/screenshot.sh set this: they run on a
 	# throwaway profile that starts empty, so they never read, migrate or overwrite the real one.
-	if OS.get_environment("GOBLIN_SHIFT_ISOLATED") != "":
+	# Debug builds only: a release build ignores it, so a stray variable can never hide the player's save.
+	if OS.is_debug_build() and OS.get_environment("GOBLIN_SHIFT_ISOLATED") != "":
 		save_path = "user://isolated_goblin_slayer_save.cfg"
 		if FileAccess.file_exists(save_path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
@@ -298,6 +299,9 @@ func _migrate_profile() -> bool:
 	if old_upgrades is Dictionary:
 		for key in old_upgrades:
 			var item_id: StringName = GoblinDB.LEGACY_UNLOCK_UPGRADES.get(StringName(String(key)), &"")
+			if item_id == &"" and key == &"unlockTorch":
+				# The v1 upgrade of the Bomb's slot was called after the Torch, now retired: it opens the Bomb.
+				item_id = GoblinDB.RETIRED_ITEMS.get(&"torch", &"")
 			if item_id != &"" and typeof(old_upgrades[key]) == TYPE_INT and old_upgrades[key] > 0 \
 					and not GoblinDB.DEFAULT_UNLOCKED_ITEMS.has(item_id):
 				legacy_unlocks[String(item_id)] = true
@@ -488,6 +492,13 @@ func _place_of(table: Array, entry: Dictionary) -> int:
 		if is_same(table[i], entry):
 			return i + 1
 	return 0
+
+
+## Whether going to the background may save the run. Not with a modal open: the shop spends gold and applies the item
+## at once, but its tile only leaves the board when it closes, so a snapshot then would let you buy the same item twice.
+## Without it the saved run stays the one from before the panel opened.
+func may_snapshot_on_pause(over: bool, grid_empty: bool, modal_open: bool) -> bool:
+	return not over and not grid_empty and not modal_open
 
 
 func has_saved_run() -> bool:

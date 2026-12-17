@@ -28,5 +28,5 @@ Pide `Cierra la sesión`. Claude marcará las tareas hechas, escribirá el devlo
 | 05 | [El capítulo 1 como tutorial](sprint-05-tutorial.md) | D · Capítulos | Terminado (falta la prueba del autor en el móvil) |
 | 06 | [Estrellas, desbloqueos y migración](sprint-06-meta.md) | E · Meta | Terminado |
 | 07 | [Infinito con las reglas nuevas](sprint-07-infinito.md) | F · Infinito | Terminado |
-| 08 | [Idiomas, ajuste final y App Store](sprint-08-publicar.md) | G · Publicar | **Activo** |
-| 09 | [Capturas con estilo para App Store y Google Play](sprint-09-capturas-tiendas.md) | G · Publicar | Pendiente |
+| 08 | [Idiomas, ajuste final y App Store](sprint-08-publicar.md) | G · Publicar | Terminado (faltan la subida a TestFlight y la prueba del autor en el iPhone) |
+| 09 | [Capturas con estilo para App Store y Google Play](sprint-09-capturas-tiendas.md) | G · Publicar | Terminado (falta la subida de las capturas, del autor) |

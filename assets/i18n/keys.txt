@@ -218,9 +218,6 @@ bossPower_summon
 bossPower_poison
 bossPower_double_horde
 bossPower_block
-bossHud
-bossHudNone
-fakeChest
 log_boss_appeared
 log_boss_pending
 log_boss_hit

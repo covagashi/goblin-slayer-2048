@@ -11,6 +11,11 @@ var _scroll: ScrollContainer
 var _skin_cards: Dictionary = {}   # skin id -> its card (the chosen one is marked)
 
 
+## "Create a Goblin 128", "Survive 20 hordes"...: the one line that names a milestone (the screens and the notice use it).
+static func label(m: Dictionary) -> String:
+	return TranslationServer.translate(EndlessMilestones.label_key(m)).format({"n": int(m.count)})
+
+
 func open(parent: Node) -> void:
 	parent.add_child(self)
 	_build()
@@ -113,7 +118,7 @@ func _milestone_row(m: Dictionary, is_done: bool) -> Control:
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var name_l := Label.new()
 	name_l.name = &"Name"
-	name_l.text = EndlessMilestones.label(m)
+	name_l.text = MilestonesPanel.label(m)
 	name_l.add_theme_font_size_override(&"font_size", 15)
 	name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if not is_done:

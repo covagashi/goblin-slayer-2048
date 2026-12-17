@@ -442,7 +442,7 @@ func _apply_poison(grid: Array, rs: RunState, acc: Dictionary, events: Array) ->
 				t.poisoned -= 1
 				var at := Vector2i(r, c)
 				if t.toxic:
-					# Poisoned by the boss: the venom reaches you for as long as this goblin lives.
+					# Poisoned by the boss: the venom reaches you while its poison lasts (POISON_TURNS).
 					acc.sting += GameConfig.BOSS_TOXIC_DAMAGE
 					events.append({"type": &"toxic_sting", "id": t.id, "at": at, "damage": GameConfig.BOSS_TOXIC_DAMAGE})
 					events.append({"type": &"log", "key": &"log_toxic_sting", "args": {"damage": GameConfig.BOSS_TOXIC_DAMAGE}})
@@ -849,7 +849,7 @@ func _spawn_boss(grid: Array, rs: RunState, events: Array) -> bool:
 	rs.boss_countdown = rs.chapter.boss_every()
 	boss.turns_left = rs.boss_countdown
 	events.append({"type": &"boss_spawn", "tile": boss, "at": at, "chapter": rs.chapter.id, "ability": rs.chapter.boss_ability(), "every": rs.chapter.boss_every()})
-	events.append({"type": &"log", "key": &"log_boss_appeared", "args": {"name": TranslationServer.translate(rs.chapter.boss_name_key())}})
+	events.append({"type": &"log", "key": &"log_boss_appeared", "args": {"name_key": rs.chapter.boss_name_key()}})
 	return true
 
 
