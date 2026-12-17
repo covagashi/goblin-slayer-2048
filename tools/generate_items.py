@@ -21,6 +21,7 @@ GREEN = "#7eb443"
 GREEN_DARK = "#3e7b4c"
 BLUE = "#6cc3ce"
 PAPER = "#dbc694"
+COAL = "#3f3b52"
 
 
 def item(name, draw):
@@ -53,17 +54,30 @@ def shield(d):
         d.point((x, y), fill=GOLD)
 
 
-def torch(d):
-    d.line((9, 27, 21, 11), fill=INK, width=6)
-    d.line((10, 26, 21, 11), fill=WOOD, width=4)
-    d.line((11, 24, 20, 12), fill=WOOD_LIT, width=1)
-    d.line((11, 25, 15, 27), fill=GOLD, width=2)
-    d.polygon([(18, 17), (14, 12), (16, 7), (20, 3), (20, 8),
-               (25, 2), (27, 10), (24, 17)], fill=INK)
-    d.polygon([(18, 15), (16, 11), (19, 6), (21, 11), (25, 5),
-               (25, 13), (22, 17)], fill=RED)
-    d.polygon([(19, 14), (21, 8), (22, 11), (24, 10), (23, 15)], fill=GOLD)
-    d.point((21, 13), fill=WHITE)
+def bomb(d):
+    d.ellipse((3, 10, 26, 31), fill=INK)
+    d.ellipse((5, 12, 24, 29), fill=COAL)
+    d.chord((5, 12, 24, 29), 20, 125, fill=STEEL_DARK)
+    d.ellipse((7, 14, 13, 20), fill=STEEL)
+    d.rectangle((8, 15, 10, 17), fill=STEEL_LIT)
+    d.point((8, 15), fill=WHITE)
+    d.rectangle((11, 6, 18, 12), fill=INK)
+    d.rectangle((12, 7, 17, 11), fill=BRONZE)
+    d.line((12, 8, 17, 8), fill=GOLD)
+    d.line((15, 6, 18, 3), fill=INK, width=3)
+    d.line((15, 5, 18, 2), fill=WOOD_LIT, width=1)
+    d.polygon([(21, 0), (22, 2), (25, 3), (22, 4), (21, 7), (20, 4),
+               (17, 3), (20, 2)], fill=INK)
+    d.polygon([(21, 1), (22, 3), (24, 3), (22, 4), (21, 6), (20, 4),
+               (18, 3), (20, 3)], fill=RED)
+    d.polygon([(21, 2), (22, 3), (21, 5), (20, 3)], fill=GOLD)
+    d.point((21, 3), fill=WHITE)
+    # skull mark on the belly
+    d.rectangle((15, 19, 20, 24), fill=INK)
+    d.rectangle((16, 20, 19, 23), fill=PAPER)
+    d.point((16, 21), fill=INK)
+    d.point((19, 21), fill=INK)
+    d.line((17, 23, 18, 23), fill=INK)
 
 
 def vial(d, liquid, light):
@@ -110,7 +124,7 @@ def scroll(d):
 
 item("sword", sword)
 item("shield", shield)
-item("torch", torch)
+item("bomb", bomb)
 item("health-potion", lambda d: vial(d, RED, RED_LIT))
 item("poison", lambda d: vial(d, GREEN_DARK, GREEN))
 item("rope", rope)

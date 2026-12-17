@@ -1,0 +1,19 @@
+{
+  "id": 3,
+  "objectives": [{"type": "reach_rank", "count": 32}],
+  "spawns": [
+    {"weights": {"2": 94, "4": 6}}
+  ],
+  "chest_chance": 0.04,
+  "horde_cap": 5,
+  "horde_interval": 28,
+  "shops": [30, 58, 86],
+  "boss": {"hp": 33, "ability": "summon", "every": 9},
+  "star_moves": 135,
+  "start_board": [
+    [2, 2, 0, 0],
+    [0, 0, 0, 0],
+    [0, 0, 4, 4],
+    [0, 0, 0, 0]
+  ]
+}

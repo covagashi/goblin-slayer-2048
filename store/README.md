@@ -19,7 +19,7 @@ godot -- qa=locale_visuals
 
 This captures 14 actual game screens per language under
 `exports/store/screenshots/{en,es,pt_BR,fr,de,it}/`. QA uses a separate save file,
-so interrupted captures cannot overwrite player progress. Use `menu.png`, `gameplay.png` and `upgrades.png` as the initial
+so interrupted captures cannot overwrite player progress. Use `menu.png`, `gameplay.png` and the unlocks screen as the initial
 store selection; the remaining images support localization review. Images contain
 the localized interface itself, with no additional promotional text overlays.
 
@@ -42,7 +42,7 @@ Public URL for the Play Console privacy field:
 
 https://covaga.xyz/goblin-shift-privacy/
 
-The page lives on covaga.xyz, in the same app list as the other Covaga titles. It states that Goblin Shift is an offline paid game with no account, ads, analytics, or in-app purchases, and that progress, upgrades, local best times, and audio/language settings stay on the device.
+The page lives on covaga.xyz, in the same app list as the other Covaga titles. It states that Goblin Shift is an offline paid game with no account, ads, analytics, or in-app purchases, and that progress, unlocks, local records, and audio/language settings stay on the device.
 
 ## Distribution notes
 

@@ -20,6 +20,10 @@ if {p.name for p in animated} != ({f"goblin-{v}.png" for v in (2, 4, 8, 16, 32, 
 if {p.stem for p in (SPRITES / "vfx").glob("*.png")} != {"impact", "slash", "gold", "poison", "flame"}:
     errors.append("VFX sheet family is incomplete")
 
+boss_set = {f"boss_{i}.png" for i in range(1, 7)} | {f"boss_{i}_idle.png" for i in range(1, 7)} | {"blocked.png"}
+if {p.name for p in (SPRITES / "bosses").glob("*.png")} != boss_set:
+    errors.append("Boss family does not match boss_1..6, boss_1..6_idle and blocked")
+
 if len(list((SPRITES / "goblins").glob("*.png"))) != 8:
     errors.append("Goblin rank count is not 8")
 if {p.name for p in (SPRITES / "variants").glob("*.png")} != expected_variants:
@@ -46,6 +50,8 @@ for path in files:
         expected_size = (228, 38) if path.name in expected_variants else (192, 32)
     elif part == "vfx":
         expected_size = (96, 16)
+    elif part == "bosses":
+        expected_size = (192, 32) if path.stem.endswith("_idle") else (32, 32)
     elif part == "app_icons":
         size = int(path.stem.rsplit("_", 1)[-1])
         expected_size = (size, size)
@@ -84,6 +90,16 @@ for path in files:
                         for i in range(6)}
         if len(frame_hashes) < 2:
             errors.append(f"{path}: no visible frame change")
+    if part == "bosses" and path.stem.endswith("_idle"):
+        still = Image.open(path.with_name(path.stem[:-5] + ".png")).convert("RGBA")
+        if image.crop((0, 0, 32, 32)).tobytes() != still.tobytes():
+            errors.append(f"{path}: first idle frame differs from the still")
+        frame_hashes = {hashlib.sha256(image.crop((i * 32, 0, (i + 1) * 32, 32)).tobytes()).hexdigest()
+                        for i in range(6)}
+        if len(frame_hashes) < 2:
+            errors.append(f"{path}: no visible frame change")
+    if part == "bosses" and path.stem.startswith("boss_") and not path.stem.endswith("_idle"):
+        hashes.setdefault("bosses", set()).add(hashlib.sha256(image.tobytes()).hexdigest())
     if part == "vfx":
         for i in range(6):
             if image.crop((i * 16, 0, (i + 1) * 16, 16)).getbbox() is None:
@@ -96,7 +112,10 @@ if len(hashes.get("goblins", set())) != 8:
 if len(hashes.get("variants", set())) != 31:
     errors.append("Variant portraits are duplicated")
 
+if len(hashes.get("bosses", set())) != 6:
+    errors.append("Boss portraits are duplicated")
+
 if errors:
     print("\n".join(errors))
     raise SystemExit(1)
-print(f"PASS: {len(files)} PNGs, 39 animated goblin sheets, 5 VFX sheets, binary alpha, <=48 colors.")
+print(f"PASS: {len(files)} PNGs, 39 animated goblin sheets, 5 VFX sheets, 6 bosses with idle sheets, binary alpha, <=48 colors.")

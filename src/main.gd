@@ -42,8 +42,10 @@ func _ready() -> void:
 	if qa.has(&"auto_story"):
 		get_tree().create_timer(0.6).timeout.connect(func(): _on_mode_selected(&"story"))
 	# QA hooks: open a panel over the splash for screenshot coverage
-	if qa.has(&"shot_upgrades"):
-		get_tree().create_timer(0.9).timeout.connect(func(): UpgradesPanel.new().open(_current))
+	if qa.has(&"shot_unlocks"):
+		get_tree().create_timer(0.9).timeout.connect(func(): UnlocksPanel.new().open(_current))
+	if qa.has(&"shot_milestones"):
+		get_tree().create_timer(0.9).timeout.connect(func(): MilestonesPanel.new().open(_current))
 	if qa.has(&"shot_leaderboard"):
 		get_tree().create_timer(0.9).timeout.connect(func(): LeaderboardPanel.new().open(_current))
 	if qa.has(&"shot_howto"):
@@ -62,7 +64,7 @@ func _ready() -> void:
 	if qa.has(&"shot_continue"):
 		# fake mid-run snapshot so the splash offers ▶ Continuar
 		SaveManager.saved_run = {
-			"mode": "story", "score": 120, "gold": 30, "elapsed": 95,
+			"version": SaveManager.RUN_SAVE_VERSION, "mode": "story", "chapter": 1, "score": 120, "gold": 30, "elapsed": 95,
 			"tiles": [
 				{"kind": 0, "value": 4, "hp": 3, "max_hp": 3, "row": 0, "col": 0},
 				{"kind": 0, "value": 2, "hp": 1, "max_hp": 1, "row": 1, "col": 1},
@@ -181,11 +183,35 @@ func _show_splash() -> void:
 	_swap(s)
 
 
+func _show_chapters() -> void:
+	var c := ChapterSelect.new()
+	c.chapter_selected.connect(_start_chapter)
+	c.tutorial_requested.connect(func(): _start_game(&"story", 1, true))
+	c.back.connect(_show_splash)
+	_swap(c)
+
+
+## Starts chapter `n` (the chapter select only offers the open ones).
+func _start_chapter(n: int) -> void:
+	_start_game(&"story", n)
+
+
+## `&"chapters"` opens the chapter select. `&"story"` is the chapterless run QA and the screenshot
+## hooks use (no objective, no win); Story as players meet it is always a chapter.
 func _on_mode_selected(mode: StringName) -> void:
+	if mode == &"chapters":
+		_show_chapters()
+	else:
+		_start_game(mode, 0)
+
+
+func _start_game(mode: StringName, chapter: int, tutorial := false) -> void:
 	var g := GameScene.new()
 	g.menu_requested.connect(_show_splash)
+	g.chapters_requested.connect(_show_chapters)
+	g.chapter_requested.connect(_start_chapter)
 	if mode == &"continue":
 		g.start_continue()
 	else:
-		g.start(mode)
+		g.start(mode, chapter, tutorial)
 	_swap(g)

@@ -1,0 +1,19 @@
+{
+  "id": 5,
+  "objectives": [{"type": "kill", "count": 32}],
+  "spawns": [
+    {"weights": {"2": 51, "4": 30, "8": 15, "16": 4}}
+  ],
+  "chest_chance": 0.04,
+  "horde_cap": 7,
+  "horde_interval": 50,
+  "shops": [52, 102, 152],
+  "boss": {"hp": 30, "ability": "double_horde", "every": 14},
+  "star_moves": 156,
+  "start_board": [
+    [2, 2, 0, 0],
+    [0, 0, 0, 0],
+    [0, 0, 4, 4],
+    [0, 0, 0, 0]
+  ]
+}

@@ -81,18 +81,23 @@ func _build() -> void:
 	story.text = tr(&"storyMode")
 	PixelUI.button_icon(story, "sword")
 	story.custom_minimum_size.y = 52
-	story.pressed.connect(func(): AudioManager.play_sfx(&"ui_click"); mode_selected.emit(&"story"))
+	story.name = &"StoryButton"
+	story.pressed.connect(func(): AudioManager.play_sfx(&"ui_click"); mode_selected.emit(&"chapters"))
 	vb.add_child(story)
 	var story_d := _mode_desc(tr(&"storyModeDesc"))
 	vb.add_child(story_d)
 
+	# Endless opens when chapter 3 is won (an old profile that had played keeps it open: SaveManager._migrate_profile).
 	var endless := Button.new()
+	endless.name = &"EndlessButton"
 	endless.text = tr(&"endlessMode")
-	PixelUI.button_icon(endless, "skull")
+	var endless_open := SaveManager.endless_unlocked()
+	PixelUI.button_icon(endless, "skull" if endless_open else "lock")
 	endless.custom_minimum_size.y = 52
+	endless.disabled = not endless_open
 	endless.pressed.connect(func(): AudioManager.play_sfx(&"ui_click"); mode_selected.emit(&"endless"))
 	vb.add_child(endless)
-	vb.add_child(_mode_desc(tr(&"endlessModeDesc")))
+	vb.add_child(_mode_desc(tr(&"endlessModeDesc") if endless_open else tr(&"endlessLocked").format({"n": GameConfig.ENDLESS_UNLOCK_CHAPTER})))
 
 	vb.add_child(HSeparator.new())
 
@@ -100,9 +105,15 @@ func _build() -> void:
 	var meta := VBoxContainer.new()
 	meta.add_theme_constant_override(&"separation", 6)
 	vb.add_child(meta)
-	var up_btn := _meta_btn(meta, tr(&"upgradesAndProgress"), "sparkle")
-	up_btn.pressed.connect(func(): AudioManager.play_sfx(&"ui_click"); UpgradesPanel.new().open(self))
+	var up_btn := _meta_btn(meta, tr(&"unlocksTitle"), "star")
+	up_btn.name = &"UnlocksButton"
+	up_btn.pressed.connect(func(): AudioManager.play_sfx(&"ui_click"); UnlocksPanel.new().open(self))
+	if endless_open:
+		var ms_btn := _meta_btn(meta, tr(&"milestonesButton"), "crown")
+		ms_btn.name = &"MilestonesButton"
+		ms_btn.pressed.connect(func(): AudioManager.play_sfx(&"ui_click"); MilestonesPanel.new().open(self))
 	var lb_btn := _meta_btn(meta, tr(&"leaderboardTitle"), "trophy")
+	lb_btn.name = &"RecordsButton"
 	lb_btn.pressed.connect(func(): AudioManager.play_sfx(&"ui_click"); LeaderboardPanel.new().open(self))
 	var h2p_btn := _meta_btn(meta, tr(&"howToPlay"), "book")
 	h2p_btn.pressed.connect(func(): AudioManager.play_sfx(&"ui_click"); HowToPanel.new().open(self))

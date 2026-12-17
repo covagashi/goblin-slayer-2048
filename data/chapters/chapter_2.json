@@ -1,0 +1,19 @@
+{
+  "id": 2,
+  "objectives": [{"type": "open_chests", "count": 7}, {"type": "buy", "count": 1}],
+  "spawns": [
+    {"weights": {"2": 55, "4": 35, "8": 10}}
+  ],
+  "chest_chance": 0.045,
+  "horde_cap": 4,
+  "horde_interval": 40,
+  "shops": [36, 70, 140],
+  "boss": {"hp": 15, "ability": "fake_chest", "every": 8},
+  "star_moves": 140,
+  "start_board": [
+    [2, 2, 0, 0],
+    [0, 0, 0, 0],
+    [0, 0, 4, 4],
+    [0, 0, 0, 0]
+  ]
+}

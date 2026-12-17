@@ -6,6 +6,28 @@ extends RefCounted
 const FLOAT_SEC := 0.8
 const POP_SEC := 0.18
 const VFX_DIR := "res://assets/sprites/vfx/"
+const SKIN_SHADER := "res://src/fx/skin_swap.gdshader"
+
+static var _skin_materials: Dictionary = {}   # skin id -> ShaderMaterial
+
+
+## The palette-swap material of a goblin skin (GoblinSkins), or null for the default skin and for unknown ids.
+static func skin_material(skin_id: StringName) -> ShaderMaterial:
+	var skin := GoblinSkins.by_id(skin_id)
+	if skin.is_empty() or skin_id == GoblinSkins.DEFAULT:
+		return null
+	if _skin_materials.has(skin_id):
+		return _skin_materials[skin_id]
+	var shader := load(SKIN_SHADER) as Shader
+	if shader == null:
+		return null
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	m.set_shader_parameter(&"hue_target", float(skin.hue))
+	m.set_shader_parameter(&"sat_mul", float(skin.sat))
+	m.set_shader_parameter(&"val_mul", float(skin.val))
+	_skin_materials[skin_id] = m
+	return m
 
 
 static func play_sprite(parent: Node, pos: Vector2, name: String) -> void:
@@ -70,6 +92,8 @@ static func burst(parent: Node, pos: Vector2, color: Color, count := 12, spread 
 static func floating_text(parent: Node, pos: Vector2, text: String, color: Color, size := 18) -> void:
 	var l := Label.new()
 	l.text = text
+	l.custom_minimum_size = Vector2(80, 20)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_font_size_override(&"font_size", size)
 	l.add_theme_color_override(&"font_color", color)
 	l.add_theme_color_override(&"font_outline_color", Color(0, 0, 0, 0.9))
@@ -108,3 +132,14 @@ static func shake(node: CanvasItem, strength := 6.0, duration := 0.25) -> void:
 		var off := Vector2(randf_range(-strength, strength), randf_range(-strength, strength)) * (1.0 - float(i) / steps)
 		tw.tween_property(node, "position", off, 0.03)
 	tw.tween_property(node, "position", Vector2.ZERO, 0.03)
+
+
+## Like shake(), but around where the node is now, so it also works on nodes a container or a tween has placed.
+static func shake_from_home(node: CanvasItem, strength := 6.0, duration := 0.25) -> void:
+	var home: Vector2 = node.position
+	var tw := node.create_tween()
+	var steps := maxi(int(duration / 0.03), 1)
+	for i in steps:
+		var off := Vector2(randf_range(-strength, strength), randf_range(-strength, strength)) * (1.0 - float(i) / steps)
+		tw.tween_property(node, "position", home + off, 0.03)
+	tw.tween_property(node, "position", home, 0.03)

@@ -1,6 +1,6 @@
 # Sprint 08 · Idiomas, ajuste final y App Store
 
-**Estado:** pendiente.
+**Estado:** activo (desde el 2026-12-17).
 
 ## Objetivo
 
@@ -13,14 +13,14 @@ Dejar el rework listo para publicar.
 
 ## Tareas
 
-- [ ] **Ajuste final** de los 6 capítulos con el bot, contra los objetivos de la game bible
-- [ ] Revisión de los textos nuevos en los 6 idiomas
-- [ ] `docs/reglas.md` reescrito entero con las cifras del motor nuevo
-- [ ] Textos de la tienda (`store/listings.json`) al día con el rework (las capturas, en el sprint 09)
+- [x] **Ajuste final** de los 6 capítulos con el bot, contra los objetivos de la game bible. Pendientes del 04: duración total por debajo de 150, capítulos 5 y 6 casi igual de difíciles, 3.ª estrella del capítulo 4 sin efecto
+- [x] Revisión de los textos nuevos en los 6 idiomas (dudas de terminología para el autor en el devlog)
+- [x] `docs/reglas.md` reescrito entero con las cifras del motor nuevo
+- [x] Textos de la tienda (`store/listings.json`) al día con el rework (las capturas, en el sprint 09)
 - [ ] Build para TestFlight y prueba del autor en el iPhone
 
 ## Hecho cuando
 
-- [ ] `tools/dev.sh test` y `e2e` en verde
+- [x] `tools/dev.sh test` y `e2e` en verde
 - [ ] Revisión final del `revisor` sin fallos graves
 - [ ] El autor ha jugado los 6 capítulos en el iPhone

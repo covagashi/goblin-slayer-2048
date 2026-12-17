@@ -378,6 +378,19 @@ def golden():
     return mix_at([(gliss, 0.0, 1.0), (chime, 0.36, 1.0)] + sparkles)
 
 
+def bomb():
+    # ~600 ms: short fuse hiss, then a low boom with a noise crack
+    fuse = lowpass_sweep(
+        tone("noise", 0, 0.16, vol=0.22, attack=0.01, release=0.07),
+        3500, 7000, 4000)
+    boom = tone("sine", 160, 0.45, vol=0.6, attack=0.004, tau=0.13,
+                slide_to=36)
+    crack = lowpass_sweep(
+        tone("noise", 0, 0.4, vol=0.6, attack=0.003, release=0.3),
+        6500, 1800, 300)
+    return mix_at([(fuse, 0.0, 1.0), (boom, 0.16, 1.0), (crack, 0.16, 1.0)])
+
+
 # ---------------------------------------------------------------------------
 
 SFX = [
@@ -398,6 +411,7 @@ SFX = [
     ("gameover.wav", gameover),
     ("streak.wav", streak),
     ("golden.wav", golden),
+    ("bomb.wav", bomb),   # keep last: poison() draws from the seeded RNG
 ]
 
 

@@ -1,25 +1,24 @@
 # Goblin Shift
 
 **Swipe. Merge. Survive.** A tactical fantasy puzzle inspired by 2048.
-Combine goblins to slay them — now built with **Godot 4.7** for **iOS & Android** (iPhone 16 portrait layout, expandable to other screens).
+Merge goblins to slay them. Built with **Godot 4.7** for **iOS & Android** (iPhone 16 portrait layout, expandable to other screens).
 
 ## Game Features
 
-- **Story Mode**: create a Goblin(256) to win
-- **Endless Mode**: survive infinite goblin waves
-- **Combat layer**: merging damages goblins — kills earn score, gold & XP
-- **Horde attacks**: goblins strike back every N moves — watch the warning glow
-- **Shop**: mysterious shop tiles sell potions, torch, sword, shield, poison, rope & fire scroll
-- **Meta progression**: persistent XP buys 14 permanent upgrades
-- **Extras**: cosmetic rare goblin variants (31 skins), ultra-rare **Golden Goblin** (10× gold), kill-streak **MASSACRE** bonuses, haptics, particles, screen shake, danger vignette
-- **Leaderboard** (top-10 fastest story wins), **EN / ES / PT-BR / FR / DE / IT** translations, music + generated chiptune SFX
+- **Merging is attacking**: each merge hits the goblin it creates. Kill it for gold and progress; the ones left alive hit back.
+- **Story**: six short chapters (about 10 minutes each), each with a goal and a boss with its own power: Chief Snotnose, the Treasurer, the Shaman, the Poisoner, the Warlord and the Goblin King. Up to 3 stars per chapter. Chapter 1 is the tutorial.
+- **Visible rules**: every goblin shows its health, and the horde countdown shows the damage it will deal ("3 moves · -5 HP").
+- **Stars unlock items**: Potion and Sword from the start; Shield, Bomb, Poison, Rope and Fire Scroll with stars. Poison and Fire Scroll switch on and off with a tap.
+- **Endless**: unlocked after chapter 3. No bosses and no end; the horde scales with every hit. Milestones give stars and unlock goblin skins; records are kept by score and by hordes survived.
+- **Extras**: rare goblin faces, the ultra-rare Golden Goblin (10x gold), kill streaks, haptics, particles, screen shake.
+- **Save anywhere**, **EN / ES / PT-BR / FR / DE / IT** translations, music and generated chiptune SFX. Offline, no ads, no account.
 
 ## 🛠️ Tech Stack
 
 - **Engine**: Godot 4.7.1 (Compatibility/GLES3 renderer — required for wide iOS/Android support)
 - **Language**: GDScript (typed)
 - **Viewport**: 393×852 (iPhone 16 logical), `canvas_items` + `expand`, portrait
-- **Persistence**: `user://` ConfigFile (XP, upgrades, leaderboard, settings)
+- **Persistence**: `user://` ConfigFile (stars, unlocks, chapter progress, records, settings, saved run)
 
 ## 📁 Project Structure
 
@@ -36,7 +35,7 @@ src/
     hud/                   # stats panel, items bar, event log, streak banner
     game/                  # GameScene orchestrator
     menu/                  # SplashScreen (modes, meta, language, music)
-    shop/ upgrades/ gameover/ leaderboard/ howto/   # modals
+    shop/ upgrades/ chapters/ endless/ gameover/ leaderboard/ howto/  # modals
   fx/                      # particles, floating text, squash/shake helpers
 assets/
   sprites/                 # pixel goblins (8 tiers), variants (31), items,
@@ -55,17 +54,19 @@ emulated from mouse drags (`emulate_touch_from_mouse`).
 ### Headless engine tests
 
 ```bash
-godot --headless -s tests/test_grid_engine.gd   # 25 assertions on game rules
+tools/dev.sh test   # headless engine tests (rules, chapters, bosses, save)
+
+# Balance bot (plays with the real engine, writes to build/balance/):
+tools/dev.sh bot greedy none 300
 ```
 
 ### Headless e2e scenarios
 
 ```bash
-tools/e2e.sh    # 32 scenarios driving the real UI (shop, rope, fire scroll,
-                # game over + restart, victory + leaderboard, endless,
-                # overcrowding, upgrades, persistence, assets, safe area, i18n,
-                # native touch scrolling, audio controls, horde warnings, About/Privacy,
-                # menu cycle, and 2 chaos runs with random played moves)
+tools/e2e.sh    # scenarios driving the real UI (shop, items, bosses, tutorial,
+                # chapters, endless, game over + restart, persistence, assets,
+                # safe area, i18n, audio controls, horde warnings, About/Privacy,
+                # and chaos runs with random played moves)
 
 # extra chaos seeds: godot --headless -- qa=chaos seed=<n>
 ```
@@ -108,12 +109,12 @@ adb -d shell am start -W -n com.covagashi.goblinslayer2048/com.godot.game.GodotA
 
 ## 🎯 How to Play
 
-1. **Swipe** to slide goblins; equal levels merge.
-2. Merging **damages** the result — goblins ≥ Lv.8 always survive the first merge.
-3. Slain goblins drop gold, score & XP; kill streaks multiply gold.
-4. Every ~15 moves the horde attacks — manage your HP.
-5. Chests give gold (merge a goblin into them); shops appear every 5 levels.
-6. Spend gold on items mid-run and XP on permanent upgrades between runs.
+1. **Swipe** to slide goblins; equal numbers merge.
+2. A merge **damages** the goblin it creates. If it dies you get gold and progress; if it survives, it stays on the board. Survivors always keep at least 1 HP from rank 32 up.
+3. Every few moves the **horde** attacks. The countdown shows how many moves are left and how much HP you will lose. Kill goblins to keep the board clear; a full board with no moves also hurts.
+4. **Chests** open only when you push a goblin into them. Shops are placed in each chapter with fixed offers; spend gold on Potion, Sword, Shield, Bomb, Poison, Rope or Fire Scroll.
+5. Each chapter has a goal, then a **boss**: it never moves or merges, and merges next to it hit it. Kill it to win and earn up to 3 stars.
+6. **Stars** unlock shop items. Winning chapter 3 opens **Endless**, the record mode.
 
 ## Languages and store materials
 
@@ -122,7 +123,7 @@ uses native language names and persists the player's choice. Portuguese devices
 use the Brazilian Portuguese translation. Existing language preferences are preserved.
 Desktop saves from the previous project title are imported without deleting the original.
 
-All 212 translation keys live in `assets/i18n/translations.csv`. QA checks coverage,
+All translation keys live in `assets/i18n/translations.csv`. QA checks coverage,
 format placeholders, accented glyphs, locale selection and the layout of 14 screens
 in each language. Store copy and screenshot instructions are in [store/README.md](store/README.md).
 

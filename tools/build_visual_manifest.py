@@ -14,13 +14,15 @@ for path in sorted((ROOT / "assets/sprites").rglob("*.png")):
         size = list(image.size)
         colors = len(image.convert("RGBA").getcolors(1000000) or [])
     family = path.parent.name
-    frames = 6 if family in {"animated", "vfx"} else 1
+    frames = 6 if family in {"animated", "vfx"} or (family == "bosses" and path.stem.endswith("_idle")) else 1
     if family == "animated":
         source = "tools/generate_goblins.py"
     elif family == "vfx":
         source = "tools/generate_vfx.py"
     elif family in {"goblins", "variants"}:
         source = "tools/generate_goblins.py"
+    elif family == "bosses":
+        source = "tools/generate_bosses.py"
     elif family == "items":
         source = "tools/generate_items.py"
     elif family == "app_icons":

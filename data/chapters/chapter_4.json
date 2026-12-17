@@ -1,0 +1,19 @@
+{
+  "id": 4,
+  "objectives": [{"type": "survive_hordes", "count": 4}],
+  "spawns": [
+    {"weights": {"2": 48, "4": 35, "8": 17}}
+  ],
+  "chest_chance": 0.04,
+  "horde_cap": 5,
+  "horde_interval": 34,
+  "shops": [36, 72, 106],
+  "boss": {"hp": 24, "ability": "poison", "every": 8},
+  "star_moves": 159,
+  "start_board": [
+    [2, 2, 0, 0],
+    [0, 0, 0, 0],
+    [0, 0, 4, 4],
+    [0, 0, 0, 0]
+  ]
+}

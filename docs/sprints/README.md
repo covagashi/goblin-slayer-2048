@@ -21,12 +21,12 @@ Pide `Cierra la sesión`. Claude marcará las tareas hechas, escribirá el devlo
 | # | Sprint | Fase | Estado |
 |---|---|---|---|
 | 00 | [Base: agentes, documentos y bot de balance](sprint-00-base.md) | A · Base | Terminado |
-| 01 | [Reglas nuevas y partidas sin atascos](sprint-01-reglas-y-bugs.md) | B · Reglas y bugs | **Activo** |
-| 02 | [Que se vea de dónde viene el daño](sprint-02-legibilidad.md) | C · Legibilidad | Pendiente |
-| 03 | [Capítulos con objetivo y estrellas](sprint-03-capitulos.md) | D · Capítulos | Pendiente |
-| 04 | [Los seis jefes](sprint-04-jefes.md) | D · Capítulos | Pendiente |
-| 05 | [El capítulo 1 como tutorial](sprint-05-tutorial.md) | D · Capítulos | Pendiente |
-| 06 | [Estrellas, desbloqueos y migración](sprint-06-meta.md) | E · Meta | Pendiente |
-| 07 | [Infinito con las reglas nuevas](sprint-07-infinito.md) | F · Infinito | Pendiente |
-| 08 | [Idiomas, ajuste final y App Store](sprint-08-publicar.md) | G · Publicar | Pendiente |
+| 01 | [Reglas nuevas y partidas sin atascos](sprint-01-reglas-y-bugs.md) | B · Reglas y bugs | Terminado |
+| 02 | [Que se vea de dónde viene el daño](sprint-02-legibilidad.md) | C · Legibilidad | Terminado |
+| 03 | [Capítulos con objetivo y estrellas](sprint-03-capitulos.md) | D · Capítulos | Terminado |
+| 04 | [Los seis jefes](sprint-04-jefes.md) | D · Capítulos | Terminado |
+| 05 | [El capítulo 1 como tutorial](sprint-05-tutorial.md) | D · Capítulos | Terminado (falta la prueba del autor en el móvil) |
+| 06 | [Estrellas, desbloqueos y migración](sprint-06-meta.md) | E · Meta | Terminado |
+| 07 | [Infinito con las reglas nuevas](sprint-07-infinito.md) | F · Infinito | Terminado |
+| 08 | [Idiomas, ajuste final y App Store](sprint-08-publicar.md) | G · Publicar | **Activo** |
 | 09 | [Capturas con estilo para App Store y Google Play](sprint-09-capturas-tiendas.md) | G · Publicar | Pendiente |

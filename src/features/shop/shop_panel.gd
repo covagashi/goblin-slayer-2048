@@ -1,6 +1,7 @@
 class_name ShopPanel
 extends CanvasLayer
-## Mysterious shop modal — 3 random offers, respects unlocks/ownership.
+## Mysterious shop modal — shows the offers fixed when the shop appeared,
+## respects unlocks/ownership. A potion can be bought once per shop.
 
 signal closed(purchase_made: bool)
 signal item_bought(item_id: StringName)
@@ -8,9 +9,10 @@ signal item_bought(item_id: StringName)
 const ITEM_DIR := "res://assets/sprites/items/"
 
 var _rs: RunState
-var _upgrades: Dictionary
+var _unlocked: Dictionary
 var _offers: Array[Dictionary] = []
 var _purchase_made := false
+var _bought_here: Array[StringName] = []  # ids bought in this visit
 
 
 static func modal_wrap(content: Control, dim_alpha := 0.7) -> CanvasLayer:
@@ -28,39 +30,33 @@ static func modal_wrap(content: Control, dim_alpha := 0.7) -> CanvasLayer:
 	return layer
 
 
-func open(rs: RunState, upgrades: Dictionary, parent: Node) -> void:
+## `offer_ids` are the fixed offers of the shop tile. Empty: roll them (QA, tests).
+func open(rs: RunState, unlocked: Dictionary, parent: Node, offer_ids: Array = []) -> void:
 	_rs = rs
-	_upgrades = upgrades
-	_roll_offers()
+	_unlocked = unlocked
+	if offer_ids.is_empty():
+		_roll_offers()
+	else:
+		_set_offers(offer_ids)
 	parent.add_child(self)
 	_build()
 	AudioManager.play_sfx(&"shop")
 
 
 func _roll_offers() -> void:
-	# Always offer usable unlocked stock before previews of locked items.
-	var available: Array[Dictionary] = []
-	var locked: Array[Dictionary] = []
-	for item in GoblinDB.SHOP_ITEMS:
-		if item.unique and _rs.purchased_items.has(item.id):
-			continue
-		if _is_unlocked(item.id):
-			available.append(item)
-		else:
-			locked.append(item)
-	available.shuffle()
-	locked.shuffle()
-	available.append_array(locked)
-	_offers = available.slice(0, mini(3, available.size()))
+	_set_offers(GoblinDB.roll_shop_offers(_unlocked, _rs.purchased_items, RandomNumberGenerator.new()))
+
+
+func _set_offers(offer_ids: Array) -> void:
+	_offers.clear()
+	for id in offer_ids:
+		var item := GoblinDB.item_by_id(StringName(id))
+		if not item.is_empty():
+			_offers.append(item)
 
 
 func _is_unlocked(item_id: StringName) -> bool:
-	# unlock ids look like unlockFireScroll — capitalize first letter
-	var uid := StringName("unlock" + String(item_id).substr(0, 1).to_upper() + String(item_id).substr(1))
-	for up in GoblinDB.PERMANENT_UPGRADES:
-		if up.id == uid:
-			return int(_upgrades.get(uid, 0)) > 0
-	return true
+	return GoblinDB.is_item_unlocked(item_id, _unlocked)
 
 
 func _build() -> void:
@@ -137,8 +133,11 @@ func _offer_row(it: Dictionary) -> Control:
 	hb.add_child(info)
 
 	var buy := Button.new()
-	buy.custom_minimum_size = Vector2(76, 40)
-	var owned: bool = it.unique and _rs.purchased_items.has(it.id)
+	buy.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	buy.custom_minimum_size = Vector2(76, 44)
+	# Unique items: once per run. Potion: once per shop.
+	var owned: bool = (it.unique and _rs.purchased_items.has(it.id)) \
+		or (it.id == &"healthPotion" and _bought_here.has(it.id))
 	var locked := not _is_unlocked(it.id)
 	if owned:
 		buy.text = tr(&"owned")
@@ -162,6 +161,9 @@ func _offer_row(it: Dictionary) -> Control:
 func _buy(it: Dictionary) -> void:
 	if _rs.gold < it.cost or not _is_unlocked(it.id):
 		return
+	if it.id == &"healthPotion" and _bought_here.has(it.id):
+		return
+	_bought_here.append(it.id)
 	_rs.gold -= int(it.cost)
 	_rs.apply_item(it.id)
 	_purchase_made = true

@@ -1,0 +1,31 @@
+{
+  "id": 1,
+  "objectives": [{"type": "kill", "count": 45}],
+  "spawns": [
+    {"weights": {"2": 60, "4": 40}}
+  ],
+  "chest_chance": 0.0,
+  "horde_cap": 3,
+  "horde_interval": 32,
+  "shops": [34, 68],
+  "boss": {"hp": 12, "ability": "none"},
+  "star_moves": 165,
+  "start_board": [
+    [2, 2, 0, 0],
+    [0, 0, 0, 0],
+    [0, 0, 4, 4],
+    [0, 0, 0, 0]
+  ],
+  "tutorial": {
+    "start_board": [
+      [0, 0, 0, 0],
+      [2, 0, 0, 0],
+      [0, 0, 4, 4],
+      [0, 0, 0, 0]
+    ],
+    "spawns": [
+      {"value": 2, "pair": true},
+      {"value": 2, "pair": true}
+    ]
+  }
+}

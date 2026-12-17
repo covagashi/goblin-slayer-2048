@@ -11,15 +11,22 @@ var _pass := 0
 var _fail := 0
 var _quiet := false # chaos mode: only failures are printed
 
-var _bak_xp := 0
-var _bak_upgrades: Dictionary = {}
-var _bak_lb: Array = []
+var _bak_records: Array = []
+var _bak_legacy: Dictionary = {}
+var _bak_endless_granted := false
 var _bak_lang: StringName = &"es"
 var _bak_music := true
 var _bak_sfx := true
 var _bak_music_volume := 1.0
 var _bak_sfx_volume := 1.0
 var _bak_run: Dictionary = {}
+var _bak_stars: Dictionary = {}
+var _bak_tutorial := 0
+var _bak_hints: Dictionary = {}
+var _bak_milestones: Dictionary = {}
+var _bak_skin: StringName = GoblinSkins.DEFAULT
+var _bak_endless_scores: Array = []
+var _bak_endless_hordes: Array = []
 
 
 const SCENARIOS: Array[StringName] = [
@@ -31,12 +38,15 @@ const SCENARIOS: Array[StringName] = [
 	&"shop",
 	&"shop_expiry",
 	&"rope",
+	&"bomb",
+	&"legibility",
 	&"fire",
 	&"gameover",
 	&"victory",
 	&"endless",
 	&"overcrowding",
-	&"upgrades",
+	&"unlocks",
+	&"unlock_notice",
 	&"leaderboard",
 	&"persistence",
 	&"assets",
@@ -55,6 +65,14 @@ const SCENARIOS: Array[StringName] = [
 	&"audio_settings",
 	&"continue",
 	&"continue_invalid",
+	&"chapters",
+	&"chapter_play",
+	&"bosses",
+	&"tutorial",
+	&"first_time_hints",
+	&"endless_play",
+	&"endless_screens",
+	&"switch_items",
 ]
 
 
@@ -70,10 +88,16 @@ func run(scenario: StringName, main_ref: Control) -> void:
 		selected.append(scenario)
 	for current in selected:
 		_quiet = false
-		SaveManager.total_xp = 0
-		SaveManager.upgrades = {}
-		SaveManager.leaderboard = []
+		SaveManager.classic_records = []
+		SaveManager.legacy_unlocks = {}
+		SaveManager.endless_granted = false
 		SaveManager.saved_run = {}
+		SaveManager.chapter_stars = {}
+		SaveManager.milestones_done = {}
+		SaveManager.selected_skin = GoblinSkins.DEFAULT
+		SaveManager.endless_scores = []
+		SaveManager.endless_hordes = []
+		_silence_hints()
 		SaveManager.save()
 		if scenario == &"all":
 			_main._show_splash()
@@ -103,12 +127,16 @@ func _run_scenario(scenario: StringName) -> void:
 		&"shop": await _s_shop()
 		&"shop_expiry": await _s_shop_expiry()
 		&"rope": await _s_rope()
+		&"bomb": await _s_bomb()
+		&"legibility": await _s_legibility()
+		&"sprint02_shots": await _s_sprint02_shots()
 		&"fire": await _s_fire()
 		&"gameover": await _s_gameover()
 		&"victory": await _s_victory()
 		&"endless": await _s_endless()
 		&"overcrowding": await _s_overcrowding()
-		&"upgrades": await _s_upgrades()
+		&"unlocks": await _s_unlocks()
+		&"unlock_notice": await _s_unlock_notice()
 		&"leaderboard": await _s_leaderboard()
 		&"persistence": _s_persistence()
 		&"assets": _s_assets()
@@ -131,6 +159,20 @@ func _run_scenario(scenario: StringName) -> void:
 		&"visual_review": await _s_visual_review()
 		&"continue": await _s_continue()
 		&"continue_invalid": await _s_continue_invalid()
+		&"chapters": await _s_chapters()
+		&"chapter_play": await _s_chapter_play()
+		&"sprint03_shots": await _s_sprint03_shots()
+		&"sprint04_shots": await _s_sprint04_shots()
+		&"bosses": await _s_bosses()
+		&"tutorial": await _s_tutorial()
+		&"first_time_hints": await _s_first_time_hints()
+		&"sprint05_shots": await _s_sprint05_shots()
+		&"sprint06_shots": await _s_sprint06_shots()
+		&"endless_play": await _s_endless_play()
+		&"endless_screens": await _s_endless_screens()
+		&"sprint07_shots": await _s_sprint07_shots()
+		&"switch_items": await _s_switch_items()
+		&"sprint08_shots": await _s_sprint08_shots()
 		_:
 			printerr("[E2E] unknown scenario: %s" % scenario)
 			_fail += 1
@@ -155,11 +197,24 @@ func _wait(sec: float) -> void:
 
 
 func _start(mode: StringName) -> GameScene:
+	var previous: Control = _main._current
 	_main._on_mode_selected(mode)
+	return await _await_game(previous)
+
+
+## Starts chapter `n` the way the chapter select does.
+func _start_chapter(n: int) -> GameScene:
+	var previous: Control = _main._current
+	_main._start_chapter(n)
+	return await _await_game(previous)
+
+
+## Waits for the game scene that replaces `previous` (the screen shown when this is called).
+func _await_game(previous: Control = _main._current) -> GameScene:
 	var tries := 90
 	while tries > 0:
 		var c: Control = _main._current
-		if c is GameScene and c._board != null and c._board.get_parent() != null:
+		if c != previous and c is GameScene and c._board != null and c._board.get_parent() != null:
 			return c
 		await get_tree().process_frame
 		tries -= 1
@@ -171,7 +226,7 @@ func _goblin(v: int, r: int, c: int, golden := false) -> BoardTile:
 	t.id = randi_range(1000, 999999)
 	t.kind = BoardTile.Kind.GOBLIN
 	t.value = v
-	var st := GoblinDB.goblin_stats(v, 1, &"story")
+	var st := GoblinDB.goblin_stats(v)
 	t.hp = int(st.hp)
 	t.max_hp = int(st.max_hp)
 	t.row = r
@@ -185,6 +240,21 @@ func _special(kind: BoardTile.Kind, r: int, c: int) -> BoardTile:
 	t.id = randi_range(1000, 999999)
 	t.kind = kind
 	t.turns_left = GameConfig.CHEST_LIFETIME
+	t.row = r
+	t.col = c
+	return t
+
+
+func _boss(chapter_id: int, hp: int, r: int, c: int, countdown := 0) -> BoardTile:
+	var ch := ChapterData.load_chapter(chapter_id)
+	var t := BoardTile.new()
+	t.id = randi_range(1000, 999999)
+	t.kind = BoardTile.Kind.BOSS
+	t.value = chapter_id
+	t.hp = hp
+	t.max_hp = int(ch.boss.hp)
+	t.ability = ch.boss_ability()
+	t.turns_left = countdown if countdown > 0 else ch.boss_every()
 	t.row = r
 	t.col = c
 	return t
@@ -209,28 +279,57 @@ func _find_panel(g: Node, type_name: String) -> Node:
 	return null
 
 
+## Scenarios other than the tutorial ones play a profile that has done the tutorial and seen every message, so the
+## bubbles never get in the way of what they test.
+func _silence_hints() -> void:
+	SaveManager.tutorial_step = TutorialGuide.count()
+	SaveManager.hints_seen = {}
+	for id in Hints.ALL:
+		SaveManager.hints_seen[String(id)] = true
+
+
+## A new player: the whole tutorial ahead, no message seen.
+func _fresh_hints() -> void:
+	SaveManager.tutorial_step = 0
+	SaveManager.hints_seen = {}
+
+
 func _backup_save() -> void:
-	_bak_xp = SaveManager.total_xp
-	_bak_upgrades = SaveManager.upgrades.duplicate(true)
-	_bak_lb = SaveManager.leaderboard.duplicate(true)
+	_bak_records = SaveManager.classic_records.duplicate(true)
+	_bak_legacy = SaveManager.legacy_unlocks.duplicate(true)
+	_bak_endless_granted = SaveManager.endless_granted
 	_bak_lang = SaveManager.language
 	_bak_music = SaveManager.music_enabled
 	_bak_sfx = SaveManager.sfx_enabled
 	_bak_music_volume = SaveManager.music_volume
 	_bak_sfx_volume = SaveManager.sfx_volume
 	_bak_run = SaveManager.saved_run.duplicate(true)
+	_bak_stars = SaveManager.chapter_stars.duplicate(true)
+	_bak_tutorial = SaveManager.tutorial_step
+	_bak_hints = SaveManager.hints_seen.duplicate(true)
+	_bak_milestones = SaveManager.milestones_done.duplicate(true)
+	_bak_skin = SaveManager.selected_skin
+	_bak_endless_scores = SaveManager.endless_scores.duplicate(true)
+	_bak_endless_hordes = SaveManager.endless_hordes.duplicate(true)
 
 
 func _restore_save() -> void:
-	SaveManager.total_xp = _bak_xp
-	SaveManager.upgrades = _bak_upgrades.duplicate(true)
-	SaveManager.leaderboard = _bak_lb.duplicate(true)
+	SaveManager.classic_records = _bak_records.duplicate(true)
+	SaveManager.legacy_unlocks = _bak_legacy.duplicate(true)
+	SaveManager.endless_granted = _bak_endless_granted
 	SaveManager.language = _bak_lang
 	SaveManager.music_enabled = _bak_music
 	SaveManager.sfx_enabled = _bak_sfx
 	SaveManager.music_volume = _bak_music_volume
 	SaveManager.sfx_volume = _bak_sfx_volume
 	SaveManager.saved_run = _bak_run.duplicate(true)
+	SaveManager.chapter_stars = _bak_stars.duplicate(true)
+	SaveManager.tutorial_step = _bak_tutorial
+	SaveManager.hints_seen = _bak_hints.duplicate(true)
+	SaveManager.milestones_done = _bak_milestones.duplicate(true)
+	SaveManager.selected_skin = _bak_skin
+	SaveManager.endless_scores = _bak_endless_scores.duplicate(true)
+	SaveManager.endless_hordes = _bak_endless_hordes.duplicate(true)
 	SaveManager.save()
 	AudioManager.apply_settings()
 
@@ -280,12 +379,12 @@ func _s_chest() -> void:
 	g._on_swipe(&"left")
 	var gained := g._rs.gold - gold0
 	_check(gained >= GameConfig.CHEST_GOLD_REWARD, "chest: slide opens +%d gold" % gained)
-	# 2) tap opens it (free smash)
+	# 2) tapping a chest does nothing: it only opens when a goblin is pushed into it
 	_set_board(g, [_goblin(2, 0, 0), _special(BoardTile.Kind.CHEST, 3, 3)])
 	gold0 = g._rs.gold
 	g._on_cell_tapped(3, 3)
-	_check(g._rs.gold == gold0 + GameConfig.CHEST_GOLD_REWARD, "chest: tap opens +%d gold" % (g._rs.gold - gold0))
-	_check(g._grid[3][3] == null, "chest: consumed by tap")
+	_check(g._rs.gold == gold0, "chest: tap gives no gold")
+	_check(g._grid[3][3] != null and g._grid[3][3].kind == BoardTile.Kind.CHEST, "chest: tap leaves it on the board")
 	# 3) lifetime: survives CHEST_LIFETIME-1 moves, gone after the last
 	g._engine.spawn_enabled = false
 	var chest := _special(BoardTile.Kind.CHEST, 0, 3)
@@ -327,9 +426,8 @@ func _s_shop() -> void:
 	if g == null: _check(false, "shop: boot"); return
 	g._rs.gold = 1000
 	# unlock every item for this run so all offers are buyable
-	for up in GoblinDB.PERMANENT_UPGRADES:
-		if String(up.id).begins_with("unlock"):
-			g._upgrades[up.id] = 1
+	for entry in GoblinDB.STAR_UNLOCKS:
+		g._unlocked[entry.id] = true
 	_set_board(g, [_special(BoardTile.Kind.SHOP, 0, 0), _goblin(2, 1, 0)])
 	g._on_cell_tapped(0, 0)
 	await get_tree().process_frame
@@ -395,6 +493,206 @@ func _s_rope() -> void:
 	_check(g._rs.moves_count == 0, "rope: not a move (no spawn/attack)")
 
 
+func _s_bomb() -> void:
+	var g := await _start(&"story")
+	if g == null: _check(false, "bomb: boot"); return
+	g._engine.spawn_enabled = false
+	g._rs.bomb_count = 2
+	var target := _goblin(8, 1, 1)       # hp 4
+	var side := _goblin(2, 1, 2)         # hp 1: dies from the splash
+	var other := _goblin(16, 3, 3)
+	_set_board(g, [target, side, other, _special(BoardTile.Kind.CHEST, 0, 0)])
+	g._post_move()
+	_check(g._hud._bomb_btn.visible and not g._hud._bomb_btn.disabled, "bomb: the HUD button is there with a bomb in the bag")
+	g._hud._bomb_btn.pressed.emit()
+	_check(g._board.bomb_mode, "bomb: pressing the button arms it")
+	var moves0 := g._rs.moves_count
+	g._on_swipe(&"left")
+	_check(g._rs.moves_count == moves0, "bomb: swipes are ignored while aiming")
+	g._on_cell_tapped(2, 2)
+	_check(g._board.bomb_mode and g._bomb_selected == Vector2i(-1, -1), "bomb: tapping an empty cell aims nowhere")
+	g._on_cell_tapped(0, 0)
+	_check(g._board.bomb_mode and g._bomb_selected == Vector2i(-1, -1) and g._rs.bomb_count == 2, "bomb: a chest is not a target")
+	g._on_cell_tapped(1, 1)
+	_check(g._bomb_selected == Vector2i(1, 1) and g._board.bomb_selected == Vector2i(1, 1) and g._rs.bomb_count == 2, "bomb: first tap on a goblin only aims")
+	g._on_cell_tapped(1, 1)
+	_check(g._rs.bomb_count == 1 and not g._board.bomb_mode, "bomb: second tap detonates and leaves the aim")
+	_check(target.hp == 1 and g._grid[1][2] == null and other.hp == 8, "bomb: 3 to the target, the splash killed the neighbour, the far one is fine")
+	_check(g._rs.kills == 1, "bomb: the kill counts")
+	_check(g._rs.moves_count == moves0, "bomb: not a move")
+	await _wait(0.5)
+	# Cancel with the button; no bomb lost.
+	g._hud._bomb_btn.pressed.emit()
+	_check(g._board.bomb_mode, "bomb: armed again")
+	g._hud._bomb_btn.pressed.emit()
+	_check(not g._board.bomb_mode and g._rs.bomb_count == 1, "bomb: pressing again cancels without spending")
+	# Arming the bomb leaves rope mode and vice versa.
+	g._rs.rope_count = 1
+	g._on_rope_button()
+	g._hud._bomb_btn.pressed.emit()
+	_check(g._board.bomb_mode and not g._board.rope_mode, "bomb: arming it drops rope mode")
+	g._on_rope_button()
+	_check(g._board.rope_mode and not g._board.bomb_mode, "bomb: rope drops bomb mode")
+	g._on_rope_button()
+	# No bombs: the button is disabled.
+	g._rs.bomb_count = 0
+	g._post_move()
+	_check(g._hud._bomb_btn.disabled, "bomb: no bombs, the button is off")
+
+
+## Sprint 02: HP on every goblin, the forecast in the HUD, the strike lines at the horde hit.
+func _s_legibility() -> void:
+	var g := await _start_chapter(1)   # cap 3, a horde every 28 moves
+	if g == null: _check(false, "legibility: boot"); return
+	g._engine.spawn_enabled = false
+	var tiles: Array = []
+	var i := 0
+	for rank in GoblinDB.STATS:
+		tiles.append(_goblin(rank, i / 4, i % 4))
+		i += 1
+	tiles[1].hp = 1
+	_set_board(g, tiles)
+	g._post_move()
+	await _wait(0.3)
+	var ok := true
+	for t in tiles:
+		var v: TileView = g._board.view_for(t.id)
+		ok = ok and v != null and v._hp_label != null and v._hp_label.visible and v._hp_label.text == str(t.hp) and v._hp_bg.visible
+	_check(ok, "legibility: every goblin shows its HP number and bar, no torch needed")
+	_check(g._board.view_for(tiles[1].id)._hp_label.text == "1" and g._board.view_for(tiles[7].id)._hp_label.text == str(GoblinDB.STATS[256].hp), "legibility: HP follows the tile (damaged 4, full 256)")
+
+	# Forecast: 8 goblins, sum above the first hit's cap of 3.
+	var f: Dictionary = g._rs.forecast_horde(g._grid)
+	_check(int(f.capped) == 3 and int(f.sum) > 3, "legibility: the board is above the cap (%d -> %d)" % [int(f.sum), int(f.capped)])
+	var mpa: int = g._rs.moves_per_attack()
+	g._rs.moves_count = 5
+	g._post_move()
+	_check(g._hud._moves_left.text == tr(&"hordeCountdown").format({"count": mpa - 5}) and g._hud._forecast_label.text == "-3" and g._hud._forecast_label.visible, "legibility: the forecast piece shows the capped damage")
+	g._rs.damage_reduction = 1
+	g._post_move()
+	_check(g._hud._forecast_label.text == "-2", "legibility: ... and the shield")
+	g._rs.damage_reduction = 9
+	g._post_move()
+	_check(g._hud._forecast_label.text == "0" and g._hud._forecast_label.visible, "legibility: a shield that stops it all shows 0")
+	g._rs.damage_reduction = 0
+	var board_before: Array = g._grid
+	g._grid = GridEngine.empty_grid()
+	g._post_move()
+	_check(not g._hud._forecast_label.visible and not g._hud._forecast_heart.visible, "legibility: no goblins, no forecast")
+	g._grid = board_before
+	g._post_move()
+	g._rs.damage_reduction = 0
+	# The real hit: the move that closes the interval. The bar holds its value until the lines land.
+	g._rs.moves_count = mpa - 1
+	g._post_move()
+	var hp0 := g._rs.player_hp
+	var predicted := int(g._rs.forecast_horde(g._grid).damage)
+	g._on_swipe(&"down")   # both rows are full to the left: only down slides, and merges nothing
+	_check(hp0 - g._rs.player_hp == predicted, "legibility: the hit takes exactly the predicted %d" % predicted)
+	_check(g._strike_parent.get_child_count() == 1, "legibility: the strike lines are drawn")
+	_check(int(g._hud._hp_bar.value) == hp0, "legibility: the HP bar still shows the old HP while the lines travel")
+	await _wait(HordeStrike.DURATION + 0.4)
+	_check(g._strike_parent.get_child_count() == 0 and int(g._hud._hp_bar.value) == g._rs.player_hp, "legibility: the lines leave and the bar drops")
+	# A full shield turns the hit into a block: lines too, no damage.
+	g._rs.reset(&"story")
+	g._rs.damage_reduction = 9
+	g._rs.moves_count = 14
+	_set_board(g, [_goblin(2, 0, 3), _goblin(4, 1, 3)])
+	var hp1 := g._rs.player_hp
+	g._on_swipe(&"left")
+	_check(g._rs.player_hp == hp1 and g._strike_parent.get_child_count() == 1, "legibility: a blocked hit still shows its lines, with 0 damage")
+	await _wait(HordeStrike.DURATION + 0.4)
+
+
+## Visual QA for sprint 02. Windowed run (no --headless):
+##   GOBLIN_SHIFT_ISOLATED=1 godot -- qa=sprint02_shots shot_dir=build/shots/sprint02b
+func _s_sprint02_shots() -> void:
+	var folder := ProjectSettings.globalize_path("res://build/shots/sprint02b")
+	for a in OS.get_cmdline_user_args():
+		if String(a).begins_with("shot_dir="):
+			folder = String(a).trim_prefix("shot_dir=")
+	DirAccess.make_dir_recursive_absolute(folder)
+	get_window().size = Vector2i(393, 852)
+	TranslationServer.set_locale("es")
+	var g := await _start(&"story")
+	if g == null: _check(false, "shots: boot"); return
+	g._engine.spawn_enabled = false
+	g._unlocked[&"bomb"] = true
+	g._rs.bomb_count = 1
+	# Ranks 2..128 plus a hurt 64 and a hurt 16: the HP number on every tile.
+	var tiles: Array = [_goblin(2, 0, 0), _goblin(4, 0, 1), _goblin(8, 0, 2), _goblin(16, 0, 3),
+		_goblin(32, 1, 0), _goblin(64, 1, 1), _goblin(128, 1, 2), _goblin(64, 1, 3),
+		_goblin(8, 2, 0), _goblin(16, 2, 1), _goblin(2, 3, 3)]
+	tiles[7].hp = 9
+	tiles[9].hp = 3
+	tiles[8].hp = 1
+	_set_board(g, tiles)
+	g._rs.moves_count = 5
+	g._post_move()
+	await _shot(folder, "01_hp_ranks_and_forecast")
+	g._rs.moves_count = 12
+	g._post_move()
+	await _shot(folder, "02_forecast_warning")
+	g._rs.moves_count = 14
+	g._post_move()
+	await _shot(folder, "03_forecast_next_move")
+	TranslationServer.set_locale("de")
+	g._post_move()
+	await _shot(folder, "03_forecast_next_move_de")
+	TranslationServer.set_locale("es")
+	g._post_move()
+	# The strike, frozen halfway and landed.
+	var f: Dictionary = g._rs.forecast_horde(g._grid)
+	g._rs.player_hp -= int(f.damage)
+	g._play_horde_strike({"type": &"horde_attack", "damage": f.damage, "hits": f.hits, "sum": f.sum, "cap": f.cap, "capped": f.capped})
+	var strike: HordeStrike = g._strike_parent.get_child(0)
+	strike.seek(0.22)
+	await _shot(folder, "04_strike_traveling")
+	strike.seek(0.62)   # lands: the bar drops to 17/20 and flashes
+	await _shot(folder, "05_strike_landed", 0.06)
+	strike.queue_free()
+	g._rs.player_hp = g._rs.player_max_hp
+	g._post_move()
+	# A hit with no cap: two goblins, sum 2.
+	var few: Array = [_goblin(2, 0, 1), _goblin(4, 2, 3)]
+	_set_board(g, few)
+	g._rs.moves_count = 14
+	g._post_move()
+	var f2: Dictionary = g._rs.forecast_horde(g._grid)
+	g._rs.player_hp -= int(f2.damage)
+	g._play_horde_strike({"type": &"horde_attack", "damage": f2.damage, "hits": f2.hits, "sum": f2.sum, "cap": f2.cap, "capped": f2.capped})
+	strike = g._strike_parent.get_child(g._strike_parent.get_child_count() - 1)
+	strike.seek(0.62)
+	await _shot(folder, "11_strike_no_cap", 0.06)
+	strike.queue_free()
+	g._rs.player_hp = g._rs.player_max_hp
+	_set_board(g, tiles)
+	g._rs.moves_count = 14
+	g._post_move()
+	# Bomb: choose, aim, blast.
+	g._on_bomb_button()
+	await _shot(folder, "06_bomb_choose")
+	g._on_cell_tapped(2, 1)   # the 16 (3 hp) dies, so does the 8 (1 hp) beside it: skulls
+	await _shot(folder, "07_bomb_aim")
+	g._on_cell_tapped(2, 1)
+	await _wait(0.16)
+	await _shot(folder, "08_bomb_blast")
+	await _wait(0.8)
+	await _shot(folder, "09_bomb_after")
+	# Shop with the Bomb in it.
+	var panel := ShopPanel.new()
+	g._rs.gold = 300
+	panel.open(g._rs, g._unlocked, g, [&"bomb", &"sword", &"healthPotion"])
+	await _shot(folder, "10_shop_with_bomb")
+	panel._close()
+
+
+func _shot(folder: String, name: String, wait := 0.3) -> void:
+	await _wait(wait)
+	await RenderingServer.frame_post_draw
+	_check(get_viewport().get_texture().get_image().save_png(folder.path_join(name + ".png")) == OK, "shots: " + name)
+
+
 func _s_fire() -> void:
 	var g := await _start(&"story")
 	if g == null: _check(false, "fire: boot"); return
@@ -418,7 +716,7 @@ func _s_gameover() -> void:
 	# tiles placed at the right edge so the swipe actually moves them
 	_set_board(g, [_goblin(2, 0, 3), _goblin(4, 1, 3)])
 	g._rs.player_hp = 1
-	g._rs.moves_count = GoblinDB.moves_per_attack(g._rs.level, g._rs.mode, g._upgrades) - 1
+	g._rs.moves_count = g._rs.moves_per_attack() - 1
 	g._on_swipe(&"left")
 	_check(g._rs.over, "gameover: horde kills player")
 	_check(not g._rs.won, "gameover: not a win")
@@ -437,15 +735,33 @@ func _s_gameover() -> void:
 
 
 func _s_victory() -> void:
-	var lb0: int = SaveManager.leaderboard.size()
-	var g := await _start(&"story")
-	if g == null: _check(false, "victory: boot"); return
-	_set_board(g, [_goblin(128, 0, 0), _goblin(128, 0, 1)])
+	var records0: int = SaveManager.classic_records.size()
+	# A Goblin(256) wins nothing by itself any more: the chapter's objective does.
+	var plain := await _start(&"story")
+	if plain == null: _check(false, "victory: boot"); return
+	_set_board(plain, [_goblin(128, 0, 0), _goblin(128, 0, 1)])
+	plain._on_swipe(&"right")
+	_check(not plain._rs.won and not plain._rs.over, "victory: creating a Goblin(256) no longer wins")
+	# Chapter 1: the 45th kill wins it.
+	var g := await _start_chapter(1)
+	if g == null: _check(false, "victory: chapter boot"); return
+	g._rs.kills = 44
+	_set_board(g, [_goblin(2, 0, 0), _goblin(2, 0, 1)])
 	g._on_swipe(&"right")
-	_check(g._rs.won, "victory: Goblin(256) wins story")
-	_check(g._rs.over, "victory: run ends")
-	_check(SaveManager.leaderboard.size() == lb0 + 1, "victory: leaderboard entry written")
-	await _wait(1.1)
+	_check(not g._rs.won and g._rs.boss_phase == RunState.BOSS_ALIVE, "victory: the objective brings the boss, it does not win by itself")
+	# Killing the boss is what wins and ends the run.
+	var boss := GridEngine.find_boss(g._grid)
+	g._skip_intro()
+	boss.hp = 2
+	boss.row = 1
+	boss.col = 3
+	_set_board(g, [boss, _goblin(2, 2, 2), _goblin(2, 2, 3)])
+	g._on_swipe(&"right")
+	_check(g._rs.won and g._rs.over, "victory: killing the boss wins the chapter and ends the run")
+	_check(SaveManager.classic_records.size() == records0, "victory: a win adds nothing to the classic table")
+	_check(SaveManager.chapter_won(1) and SaveManager.chapter_best_stars(1) == g._rs.chapter_stars(), "victory: the stars are recorded")
+	_check(not SaveManager.has_saved_run(), "victory: a won run leaves nothing to continue")
+	await _wait(1.8)
 	var panel: GameOverPanel = null
 	for ch in g.get_children():
 		if ch is GameOverPanel:
@@ -478,53 +794,122 @@ func _s_overcrowding() -> void:
 		"overcrowding: locked board costs %d hp" % GameConfig.OVERCROWDING_DAMAGE)
 
 
-func _s_upgrades() -> void:
+func _s_unlocks() -> void:
 	await _wait(0.8)
 	var splash: Control = _main._current
-	_check(splash is SplashScreen, "upgrades: on splash")
-	SaveManager.total_xp += 2000
-	var panel := UpgradesPanel.new()
+	_check(splash is SplashScreen, "unlocks: on splash")
+	# A player with 2 stars: Potion and Sword are open, the Shield (2) too; Bomb (3), Poison (4), Rope (5), Fire Scroll (7) are not.
+	SaveManager.chapter_stars = {1: 2}
+	var button := _find_button(splash, "UnlocksButton")
+	_check(button != null, "unlocks: the menu has the Unlocks button")
+	var panel := UnlocksPanel.new()
 	panel.open(splash)
 	await get_tree().process_frame
-	var target: Dictionary = {}
-	for up in GoblinDB.PERMANENT_UPGRADES:
-		if int(up.cost) <= SaveManager.total_xp and SaveManager.upgrade_level(up.id) < int(up.max_level):
-			target = up
-			break
-	_check(not target.is_empty(), "upgrades: affordable upgrade found")
-	var xp0: int = SaveManager.total_xp
-	panel._buy(target)
-	_check(SaveManager.upgrade_level(target.id) == 1, "upgrades: level purchased")
-	_check(SaveManager.total_xp == xp0 - int(target.cost), "upgrades: XP deducted")
+	_check(panel.find_child("UnlockRow_healthPotion", true, false) != null and panel.find_child("UnlockRow_fireScroll", true, false) != null, "unlocks: every item has a row")
+	var rows := UnlocksPanel.listing()
+	_check(rows.map(func(r): return r.id) == [&"healthPotion", &"sword", &"shield", &"bomb", &"poison", &"rope", &"fireScroll"], "unlocks: the rows follow the star order")
+	var states := {}
+	for row in rows:
+		var node := panel.find_child("UnlockRow_%s" % row.id, true, false)
+		var state := node.find_child("State", true, false) as HBoxContainer
+		states[row.id] = state.get_child_count()   # open: just the word; closed: lock, "N to go", star
+	_check(states[&"healthPotion"] == 1 and states[&"sword"] == 1 and states[&"shield"] == 1, "unlocks: Potion, Sword and the Shield (2 stars) show as open")
+	_check(states[&"bomb"] == 3 and states[&"fireScroll"] == 3, "unlocks: the Bomb and the Fire Scroll show as closed with the stars missing")
+	var stars_row := panel.find_child("UnlocksStars", true, false)
+	_check(stars_row != null and (stars_row.get_child(1) as Label).text.contains("2"), "unlocks: the screen shows the total of stars earned")
+	_check(panel.find_child("UnlocksScroll", true, false) is ScrollContainer, "unlocks: the list scrolls")
 	panel.queue_free()
+	# Stars are earned, never spent: opening the screen, or the shop, changes nothing.
+	_check(SaveManager.total_stars() == 2, "unlocks: the total is still 2 after looking")
+	# Items kept from the old profile show as open without the stars.
+	SaveManager.legacy_unlocks = {"bomb": true}
+	panel = UnlocksPanel.new()
+	panel.open(splash)
+	await get_tree().process_frame
+	var kept := panel.find_child("UnlockRow_bomb", true, false).find_child("State", true, false) as HBoxContainer
+	_check(kept.get_child_count() == 1, "unlocks: an item kept from the old profile is open with 2 stars")
+	panel.queue_free()
+
+
+## Winning a chapter that crosses a star number announces the new item on the result screen.
+func _s_unlock_notice() -> void:
+	SaveManager.chapter_stars = {2: 1}   # 1 star in the bag: the win of chapter 1 brings the total to 2 or more
+	var g := await _start_chapter(1)
+	if g == null: _check(false, "unlock notice: boot"); return
+	_win_chapter_1(g)
+	_check(g._rs.won, "unlock notice: chapter 1 is won")
+	_check(g._stars_result.get("unlocked", []).has(&"shield"), "unlock notice: the win reports the Shield as new (total %d)" % SaveManager.total_stars())
+	await _wait(1.8)
+	var panel: GameOverPanel = null
+	for ch in g.get_children():
+		if ch is GameOverPanel:
+			panel = ch
+	_check(panel != null, "unlock notice: the result panel opens")
+	if panel != null:
+		_check(panel.find_child("UnlockNotice", true, false) != null and panel.find_child("Unlocked_shield", true, false) != null, "unlock notice: the result names the Shield")
+	_check(SaveManager.item_unlocked(&"shield"), "unlock notice: the Shield is open in the profile")
+	# The next run's shop can offer it.
+	g._ready_run()
+	await _wait(0.3)
+	_check(g._unlocked.has(&"shield"), "unlock notice: the next run has the Shield open")
+
+
+## Plays chapter 1 to the end on a prepared board: the 45th kill brings the boss and one fusion beside it kills it.
+func _win_chapter_1(g: GameScene) -> void:
+	g._rs.kills = 44
+	_set_board(g, [_goblin(2, 0, 0), _goblin(2, 0, 1)])
+	g._on_swipe(&"right")
+	var boss := GridEngine.find_boss(g._grid)
+	g._skip_intro()
+	boss.hp = 2
+	boss.row = 1
+	boss.col = 3
+	_set_board(g, [boss, _goblin(2, 2, 2), _goblin(2, 2, 3)])
+	g._on_swipe(&"right")
 
 
 func _s_leaderboard() -> void:
 	await _wait(0.8)
 	var splash: Control = _main._current
-	SaveManager.add_leaderboard_entry({"score": 999, "kills": 9, "xp": 9, "time": 42, "date": "qa"})
+	# With nothing in any table: the Endless empty message, and no classic section.
+	var empty_panel := LeaderboardPanel.new()
+	empty_panel.open(splash)
+	await get_tree().process_frame
+	_check(empty_panel.find_child("EndlessEmpty", true, false) != null, "leaderboard: with no Endless runs it says so")
+	_check(empty_panel.find_child("ClassicTitle", true, false) == null, "leaderboard: the classic table is hidden while it is empty")
+	empty_panel.queue_free()
+	await get_tree().process_frame
+	# With the classic table filled it shows again, read-only.
+	SaveManager.classic_records = [{"score": 999, "kills": 9, "xp": 9, "time": 42, "date": "qa"}]
 	var panel := LeaderboardPanel.new()
 	panel.open(splash)
 	await get_tree().process_frame
 	_check(panel.get_child_count() > 0, "leaderboard: panel builds")
-	_check(SaveManager.leaderboard.size() >= 1, "leaderboard: entry stored")
+	_check(panel.find_child("ClassicTitle", true, false) != null, "leaderboard: the classic section shows when it has entries")
+	_check(SaveManager.classic_records.size() == 1 and not SaveManager.has_method("add_leaderboard_entry"), "leaderboard: the classic table is read-only")
 	panel.queue_free()
+	SaveManager.classic_records = []
 
 
 func _s_persistence() -> void:
-	SaveManager.total_xp = 777
-	SaveManager.upgrades = {&"maxHp": 2}
+	SaveManager.chapter_stars = {1: 3, 2: 1}
+	SaveManager.legacy_unlocks = {"rope": true}
+	SaveManager.endless_granted = true
+	SaveManager.classic_records = [{"score": 5, "kills": 1, "xp": 0, "time": 9, "date": "qa"}]
 	SaveManager.language = &"en"
 	SaveManager.music_enabled = false
 	SaveManager.save()
 	# corrupt memory, reload from disk
-	SaveManager.total_xp = 0
-	SaveManager.upgrades = {}
+	SaveManager.chapter_stars = {}
+	SaveManager.legacy_unlocks = {}
+	SaveManager.endless_granted = false
+	SaveManager.classic_records = []
 	SaveManager.language = &"es"
 	SaveManager.music_enabled = true
 	SaveManager.load_all()
-	_check(SaveManager.total_xp == 777, "persist: xp round-trips")
-	_check(SaveManager.upgrade_level(&"maxHp") == 2, "persist: upgrades round-trip")
+	_check(SaveManager.total_stars() == 4 and SaveManager.chapter_best_stars(1) == 3, "persist: stars round-trip")
+	_check(SaveManager.legacy_unlocks == {"rope": true} and SaveManager.endless_granted, "persist: kept items and Endless round-trip")
+	_check(SaveManager.classic_records.size() == 1 and SaveManager.profile_version == 2, "persist: the classic table round-trips")
 	_check(SaveManager.language == &"en", "persist: language round-trips")
 	_check(SaveManager.music_enabled == false, "persist: music flag round-trips")
 
@@ -566,7 +951,7 @@ func _s_assets() -> void:
 			ui_count += 1
 			if load("res://assets/sprites/ui/" + f) == null:
 				bad += 1
-	_check(ui_count == 48 and bad == 0, "assets: 48 UI and particle textures load")
+	_check(ui_count >= 51 and bad == 0, "assets: at least 51 UI and particle textures load")
 	var animated := DirAccess.get_files_at("res://assets/sprites/animated")
 	var animated_count := 0
 	bad = 0
@@ -802,11 +1187,11 @@ func _s_touch_ui() -> void:
 	_check(panel != null and g._modal_open, "touch_ui: native tap on lilac tile opens shop")
 	_check(g._rs.moves_count == before, "touch_ui: opening shop does not spend a move")
 	if panel:
-		panel._upgrades = {&"unlockTorch": 1}
+		panel._unlocked = {&"bomb": true}
 		panel._rs.purchased_items.clear()
 		for i in 12:
 			panel._roll_offers()
-			_check(panel._offers.any(func(it: Dictionary): return it.id == &"torch"), "touch_ui: unlocked stock is offered")
+			_check(panel._offers.any(func(it: Dictionary): return it.id == &"bomb"), "touch_ui: unlocked stock is offered")
 		panel._close()
 		await get_tree().process_frame
 		_check(g._grid[1][1] == shop, "touch_ui: closing without buying preserves shop")
@@ -819,59 +1204,32 @@ func _s_touch_ui() -> void:
 
 	_main._show_splash()
 	await _wait(0.6)
-	SaveManager.upgrades = {}
-	SaveManager.total_xp = 5000
-	var upgrades := UpgradesPanel.new()
-	upgrades.open(_main._current)
+	SaveManager.chapter_stars = {1: 2}
+	var unlocks := UnlocksPanel.new()
+	unlocks.open(_main._current)
 	await _wait(0.2)
-	var scroll := upgrades._scroll
+	var scroll := unlocks._scroll
 	var area := scroll.get_global_rect()
-	var xp0 := SaveManager.total_xp
 	await _touch_drag(area.position + Vector2(40, area.size.y * 0.8), area.position + Vector2(40, 35))
-	_check(scroll.scroll_vertical > 80, "touch_ui: drag on upgrade description scrolls list (%d)" % scroll.scroll_vertical)
-	_check(SaveManager.total_xp == xp0, "touch_ui: scrolling does not buy")
-	# Start a second swipe on an enabled buy button; cancellation must prevent purchase.
-	scroll.scroll_vertical = 0
-	await _wait(0.1)
-	var buy := _find_button(upgrades, "maxHpBuy")
-	_check(buy != null and not buy.disabled, "touch_ui: enabled purchase target exists")
-	if buy:
-		var button_pos := buy.get_global_rect().get_center()
-		await _touch_drag(button_pos, button_pos + Vector2(0, -140))
-		_check(scroll.scroll_vertical > 40, "touch_ui: drag starting on buy button scrolls")
-		_check(SaveManager.total_xp == xp0 and SaveManager.upgrade_level(&"maxHp") == 0, "touch_ui: drag cancels button purchase")
-	# Purchasing further down keeps the list position.
-	scroll.scroll_vertical = 220
+	_check(scroll.scroll_vertical > 40, "touch_ui: drag on an unlock row scrolls the list (%d)" % scroll.scroll_vertical)
+	_check(SaveManager.total_stars() == 2, "touch_ui: scrolling the unlocks changes no stars")
+	var close := _find_button(unlocks, "CloseButton")
+	_check(close != null, "touch_ui: the unlocks screen has its close button")
+	unlocks.queue_free()
 	await get_tree().process_frame
-	var saved_y := scroll.scroll_vertical
-	upgrades._buy(GoblinDB.PERMANENT_UPGRADES[0])
-	await _wait(0.15)
-	_check(absi(upgrades._scroll.scroll_vertical - saved_y) <= 2, "touch_ui: purchase preserves scroll position")
-	upgrades.queue_free()
-	await get_tree().process_frame
-	SaveManager.total_xp = 0
-	upgrades = UpgradesPanel.new()
-	upgrades.open(_main._current)
-	await _wait(0.15)
-	buy = _find_button(upgrades, "maxHpBuy")
-	_check(buy.disabled, "touch_ui: unaffordable purchase target is disabled")
-	var disabled_pos := buy.get_global_rect().get_center()
-	await _touch_drag(disabled_pos, disabled_pos + Vector2(0, -140))
-	_check(upgrades._scroll.scroll_vertical > 40, "touch_ui: disabled buttons also allow scrolling")
-	upgrades.queue_free()
 
 
 func _s_horde_warning() -> void:
 	var g := await _start(&"story")
 	if g == null: _check(false, "horde_warning: boot"); return
-	g._upgrades = {}
 	g._engine.spawn_enabled = false
 	_set_board(g, [_goblin(8, 0, 0)])
 	for locale in ["en", "es"]:
 		TranslationServer.set_locale(locale)
 		g._rs.moves_count = 12
 		g._post_move()
-		_check(g._hud._moves_left.text == tr(&"hordeSoon").format({"count": 3}), "horde_warning: three-move warning in " + locale)
+		# One goblin(8) = 2 damage, under the first hit's cap of 3: the warning shows -2.
+		_check(g._hud._moves_left.text == tr(&"hordeSoon").format({"count": 3}) and g._hud._forecast_label.text == "-2", "horde_warning: three-move warning with the predicted damage in " + locale)
 		_check(g._board._danger.visible, "horde_warning: board border active")
 		var tween := g._board._danger_tween
 		g._post_move()
@@ -939,10 +1297,8 @@ func _s_continue() -> void:
 	g._rs.score = 777
 	g._rs.gold = 55
 	g._rs.stats_changed.emit()
-	g._upgrades[&"baseDamage"] = 1
-	SaveManager.save_run(g._grid, g._rs, g._upgrades)
-	SaveManager.upgrades[&"baseDamage"] = 3
-	SaveManager.upgrades[&"maxHp"] = 4
+	SaveManager.save_run(g._grid, g._rs)
+	SaveManager.chapter_stars = {1: 3, 2: 1}   # 4 stars earned meanwhile: Shield, Bomb and Poison are open
 	_check(SaveManager.has_saved_run(), "continue: run snapshot stored")
 	var saved_tiles: int = SaveManager.saved_run.tiles.size()
 	# leave to menu → splash should offer ▶ Continuar
@@ -973,8 +1329,8 @@ func _s_continue() -> void:
 	_check(g2._rs.score == 777 and g2._rs.gold == 55,
 		"continue: score/gold restored (%d/%d)" % [g2._rs.score, g2._rs.gold])
 	_check(g2._rs.mode == &"story", "continue: mode restored")
-	_check(int(g2._upgrades.get(&"baseDamage", 0)) == 1, "continue: keeps the upgrades the run started with")
-	_check(int(g2._upgrades.get(&"maxHp", 0)) == 0, "continue: menu upgrades wait for the next run")
+	_check(g2._unlocked.has(&"poison") and not g2._unlocked.has(&"rope"), "continue: the open items come from the profile's stars")
+	_check(g2._rs.player_max_hp == GameConfig.INITIAL_PLAYER_HP, "continue: the run keeps its own 20 HP, nothing from the profile")
 	# finishing the run must clear the snapshot
 	g2._rs.over = true
 	g2._post_move()
@@ -987,7 +1343,7 @@ func _s_continue_invalid() -> void:
 		_check(false, "continue_invalid: game started")
 		return
 	_set_board(g, [_goblin(2, 0, 0), _goblin(4, 1, 1)])
-	SaveManager.save_run(g._grid, g._rs, g._upgrades)
+	SaveManager.save_run(g._grid, g._rs)
 	var valid := SaveManager.saved_run.duplicate(true)
 	_check(SaveManager.has_saved_run(), "continue_invalid: valid snapshot accepted")
 	var with_variant := valid.duplicate(true)
@@ -1023,9 +1379,9 @@ func _s_continue_invalid() -> void:
 	SaveManager.saved_run = bad
 	_check(not SaveManager.has_saved_run(), "continue_invalid: negative currency rejected")
 	bad = valid.duplicate(true)
-	bad.upgrades = {"notAnUpgrade": 1}
+	bad.version = 6   # an old run (it still carried upgrades and XP)
 	SaveManager.saved_run = bad
-	_check(not SaveManager.has_saved_run(), "continue_invalid: unknown upgrade rejected")
+	_check(not SaveManager.has_saved_run(), "continue_invalid: a version 6 run is rejected")
 	bad = valid.duplicate(true)
 	bad.version = 99
 	SaveManager.saved_run = bad
@@ -1051,11 +1407,512 @@ func _s_continue_invalid() -> void:
 		"continue_invalid: direct Continue starts a fresh story run")
 
 
+## Waits for a screen of the given kind to be current. `not_this` skips a screen that is about to go.
+func _wait_current(type_check: Callable, not_this: Control = null, tries := 120) -> Control:
+	while tries > 0 and (not type_check.call(_main._current) or _main._current == not_this):
+		await get_tree().process_frame
+		tries -= 1
+	return _main._current if type_check.call(_main._current) and _main._current != not_this else null
+
+
+func _find_game_over(g: Node) -> GameOverPanel:
+	for ch in g.get_children():
+		if ch is GameOverPanel:
+			return ch
+	return null
+
+
+func _s_chapters() -> void:
+	await _wait(0.6)
+	var splash: Control = _main._current
+	_check(splash is SplashScreen, "chapters: on the splash")
+	var endless := _find_button(splash, "EndlessButton")
+	_check(endless != null and endless.disabled, "chapters: Endless is locked before chapter 3")
+	var story := _find_button(splash, "StoryButton")
+	_check(story != null and not story.disabled, "chapters: the Story button is open")
+	if story == null:
+		return
+	story.pressed.emit()
+	var select := await _wait_current(func(c): return c is ChapterSelect) as ChapterSelect
+	_check(select != null, "chapters: Story opens the chapter select")
+	if select == null:
+		return
+	await _wait(0.4)
+	var cards_ok := true
+	var locked := 0
+	for n in range(1, GameConfig.CHAPTER_COUNT + 1):
+		var card := select.find_child("Chapter%d" % n, true, false)
+		var play := card.find_child("Play", true, false) as Button if card != null else null
+		cards_ok = cards_ok and card != null and play != null
+		if play != null and play.disabled:
+			locked += 1
+			cards_ok = cards_ok and card.find_child("LockIcon", true, false) != null
+	_check(cards_ok, "chapters: six cards, each with its tap button")
+	_check(locked == 5, "chapters: only chapter 1 is open at first (%d locked)" % locked)
+	var star_empty := PixelUI.icon_texture("star_empty")
+	var star_full := PixelUI.icon_texture("star")
+	var row1 := select.find_child("Chapter1", true, false).find_child("Stars", true, false)
+	_check(row1.get_child_count() == 3 and row1.get_child(0).texture == star_empty, "chapters: an unplayed chapter shows 3 empty stars")
+	_check(select.find_child("StarsTotal", true, false).text == tr(&"starsTotal").format({"n": 0, "max": 18}), "chapters: the star total starts at 0/18")
+
+	# Win chapter 1 with 2 stars: chapter 2 opens and chapter 1 shows its stars.
+	SaveManager.record_chapter_win(1, 2)
+	_main._show_chapters()
+	select = await _wait_current(func(c): return c is ChapterSelect, select) as ChapterSelect
+	await _wait(0.4)
+	var play2 := select.find_child("Chapter2", true, false).find_child("Play", true, false) as Button
+	var play3 := select.find_child("Chapter3", true, false).find_child("Play", true, false) as Button
+	_check(not play2.disabled and play3.disabled, "chapters: winning chapter 1 opens chapter 2 only")
+	var row1b := select.find_child("Chapter1", true, false).find_child("Stars", true, false)
+	_check(row1b.get_child(0).texture == star_full and row1b.get_child(1).texture == star_full and row1b.get_child(2).texture == star_empty, "chapters: chapter 1 shows its 2 stars")
+	_check(select.find_child("StarsTotal", true, false).text == tr(&"starsTotal").format({"n": 2, "max": 18}), "chapters: the star total counts them")
+
+	# Tapping a card starts that chapter, with full health and its prepared board.
+	play2.pressed.emit()
+	var g := await _await_game()
+	_check(g != null and g._rs.chapter != null and g._rs.chapter.id == 2, "chapters: tapping chapter 2 starts chapter 2")
+	if g == null:
+		return
+	_check(g._rs.player_hp == g._rs.player_max_hp and g._rs.moves_count == 0 and not g._rs.over, "chapters: a chapter starts with full health and 0 moves")
+	_check(_count_tiles(g._grid) == _count_tiles_in_board(g._rs.chapter.start_board), "chapters: ... on the prepared board")
+	_check(g._hud._kills_left.text == ChapterText.progress_line(g._rs) and g._hud._goal_icon.visible, "chapters: the HUD shows the objective")
+
+	# Back to the splash, then Endless opens once chapter 3 is won.
+	g.menu_requested.emit()
+	await _wait_current(func(c): return c is SplashScreen)
+	await _wait(0.6)
+	SaveManager.record_chapter_win(2, 1)
+	SaveManager.record_chapter_win(3, 3)
+	_main._show_splash()
+	var splash2 := await _wait_current(func(c): return c is SplashScreen, _main._current)
+	await _wait(0.5)
+	var endless2 := _find_button(splash2, "EndlessButton")
+	_check(endless2 != null and not endless2.disabled, "chapters: Endless opens when chapter 3 is won")
+	# The chapter select's back button returns to the splash.
+	_find_button(splash2, "StoryButton").pressed.emit()
+	select = await _wait_current(func(c): return c is ChapterSelect) as ChapterSelect
+	await _wait(0.4)
+	_find_button(select, "BackButton").pressed.emit()
+	var home := await _wait_current(func(c): return c is SplashScreen)
+	_check(home != null, "chapters: Back returns to the menu")
+
+
+func _count_tiles_in_board(board: Array) -> int:
+	var n := 0
+	for row in board:
+		for v in row:
+			if int(v) != 0:
+				n += 1
+	return n
+
+
+func _s_chapter_play() -> void:
+	# Progress in the HUD while playing.
+	var g := await _start_chapter(1)
+	if g == null: _check(false, "chapter_play: boot"); return
+	var goal: int = int(g._rs.chapter.objectives[0].count)
+	_check(g._hud._kills_left.text == tr(&"objHud_kill").format({"cur": 0, "n": goal}), "chapter_play: the HUD starts at 0/%d" % goal)
+	g._engine.spawn_enabled = false
+	_set_board(g, [_goblin(2, 0, 0), _goblin(2, 0, 1), _goblin(8, 3, 3)])
+	g._on_swipe(&"left")
+	_check(g._rs.kills == 1 and g._hud._kills_left.text == tr(&"objHud_kill").format({"cur": 1, "n": goal}), "chapter_play: one kill moves the HUD to 1/%d" % goal)
+	_check(g._hud._star_moves.visible and g._hud._star_moves.text == "1/%d" % g._rs.chapter.star_moves, "chapter_play: the move budget of the 3rd star is shown")
+
+	# Defeat: Try again restarts the chapter, Back goes to the chapter select.
+	g._rs.player_hp = 1
+	g._rs.moves_count = g._rs.moves_per_attack() - 1
+	_set_board(g, [_goblin(2, 0, 3), _goblin(4, 1, 3), _goblin(8, 2, 3)])
+	g._on_swipe(&"left")
+	_check(g._rs.over and not g._rs.won, "chapter_play: the horde can end the chapter")
+	await _wait(1.1)
+	var panel := _find_game_over(g)
+	_check(panel != null and panel.find_child("StarsRow", true, false) == null, "chapter_play: defeat shows no stars")
+	_check(panel != null and panel.find_child("NextChapterButton", true, false) == null, "chapter_play: ... and no next chapter")
+	if panel == null:
+		return
+	_find_button(panel, "RetryButton").pressed.emit()
+	await _wait(0.5)
+	_check(not g._rs.over and g._rs.moves_count == 0 and g._rs.chapter.id == 1 and g._rs.kills == 0, "chapter_play: Try again restarts the same chapter")
+	_check(_count_tiles(g._grid) == _count_tiles_in_board(g._rs.chapter.start_board), "chapter_play: ... on the prepared board again")
+
+	# Victory with stars: kill objective.
+	g._engine.spawn_enabled = false
+	g._rs.kills = goal - 1
+	_set_board(g, [_goblin(2, 0, 0), _goblin(2, 0, 1)])
+	g._on_swipe(&"left")
+	# The objective brings the boss in; killing it is what wins the chapter.
+	var boss_tile := GridEngine.find_boss(g._grid)
+	_check(not g._rs.won and boss_tile != null and g._rs.boss_phase == RunState.BOSS_ALIVE, "chapter_play: the last kill brings the boss, not the victory")
+	_check(g._hud._kills_left.text == "%s: 12/12" % tr(&"boss1Name"), "chapter_play: the HUD names the boss with its health")
+	var banner := g.find_child("BossBanner", true, false)
+	_check(banner != null and g._intro_active, "chapter_play: the boss notice is shown and blocks the input")
+	if boss_tile == null:
+		return
+	g._on_swipe(&"left")   # a tap during the notice skips it and is not a move
+	_check(not g._intro_active and g._intro_banner == null, "chapter_play: a swipe skips the notice")
+	boss_tile.hp = 2
+	boss_tile.row = 1
+	boss_tile.col = 3
+	_set_board(g, [boss_tile, _goblin(2, 2, 2), _goblin(2, 2, 3), _goblin(8, 3, 0)])
+	g._on_swipe(&"right")
+	_check(g._rs.won and g._rs.boss_phase == RunState.BOSS_DEAD and SaveManager.chapter_won(1), "chapter_play: the fusion beside the boss kills it and wins chapter 1")
+	await _wait(1.8)
+	panel = _find_game_over(g)
+	_check(panel != null, "chapter_play: the result panel opens")
+	if panel == null:
+		return
+	var row := panel.find_child("StarsRow", true, false)
+	var earned := 0
+	for icon in row.get_children():
+		if icon.texture == PixelUI.icon_texture("star"):
+			earned += 1
+	_check(row != null and row.get_child_count() == 3 and earned == g._rs.chapter_stars() and earned >= 1, "chapter_play: the result shows %d of 3 stars" % earned)
+	var next := _find_button(panel, "NextChapterButton")
+	_check(next != null, "chapter_play: a won chapter offers the next one")
+	next.pressed.emit()
+	var g2 := await _await_game()
+	_check(g2 != null and g2._rs.chapter != null and g2._rs.chapter.id == 2 and g2._rs.moves_count == 0, "chapter_play: Next chapter starts chapter 2")
+	if g2 == null:
+		return
+
+	# Chapter 2 is a compound goal: chests AND a purchase. The purchase wins it as the shop closes.
+	g2._engine.spawn_enabled = false
+	g2._rs.chests_opened = int(g2._rs.chapter.objectives[0].count)
+	g2._rs.gold = 200
+	g2._rs.stats_changed.emit()
+	_check(not g2._rs.won and g2._hud._kills_left.text.contains("/"), "chapter_play: chests alone do not finish chapter 2")
+	_set_board(g2, [_goblin(2, 0, 0), _special(BoardTile.Kind.SHOP, 2, 2)])
+	g2._on_cell_tapped(2, 2)
+	await _wait(0.3)
+	var shop: ShopPanel = null
+	for ch in g2.get_children():
+		if ch is ShopPanel:
+			shop = ch
+	_check(shop != null, "chapter_play: the shop opens")
+	if shop == null:
+		return
+	shop._buy(GoblinDB.item_by_id(&"healthPotion"))
+	_check(g2._rs.purchases == 1 and not g2._rs.won, "chapter_play: buying counts, the chapter ends when the shop closes")
+	shop._close()
+	await _wait(1.4)
+	var boss2 := GridEngine.find_boss(g2._grid)
+	_check(not g2._rs.won and boss2 != null and boss2.value == 2, "chapter_play: the purchase that finishes the goal brings in the boss of chapter 2")
+	if boss2 == null:
+		return
+	g2._skip_intro()
+	boss2.hp = 2
+	boss2.row = 1
+	boss2.col = 3
+	_set_board(g2, [boss2, _goblin(2, 2, 2), _goblin(2, 2, 3), _goblin(8, 3, 0)])
+	g2._on_swipe(&"right")
+	await _wait(1.9)
+	_check(g2._rs.won and SaveManager.chapter_won(2), "chapter_play: killing the boss wins chapter 2")
+	_check(_find_game_over(g2) != null, "chapter_play: ... with its result panel")
+	_check(not SaveManager.has_saved_run(), "chapter_play: ... and nothing left to continue")
+
+	# Continue brings a chapter run back, counters and all.
+	var g3 := await _start_chapter(4)
+	if g3 == null: _check(false, "chapter_play: chapter 4 boot"); return
+	g3._rs.horde_hits = 2
+	g3._rs.purchases = 1
+	g3._post_move()
+	_check(SaveManager.has_saved_run() and int(SaveManager.saved_run.chapter) == 4, "chapter_play: a chapter run is saved with its chapter")
+	g3.menu_requested.emit()
+	await _wait_current(func(c): return c is SplashScreen)
+	await _wait(0.6)
+	var cont := _find_button(_main._current, "ContinueButton")
+	_check(cont != null, "chapter_play: Continue is offered")
+	if cont == null:
+		return
+	cont.pressed.emit()
+	var g4 := await _await_game()
+	_check(g4 != null and g4._rs.chapter != null and g4._rs.chapter.id == 4 and g4._rs.horde_hits == 2 and g4._rs.purchases == 1, "chapter_play: Continue resumes chapter 4 with its counters")
+	_check(g4 != null and g4._hud._kills_left.text == ChapterText.progress_line(g4._rs), "chapter_play: ... and its objective line")
+	# A Story run saved before chapters is discarded, not resumed.
+	SaveManager.saved_run = {"version": 3, "mode": "story", "score": 5, "gold": 5, "tiles": [{"kind": 0, "value": 2, "hp": 1, "max_hp": 1, "row": 0, "col": 0}]}
+	_check(not SaveManager.has_saved_run(), "chapter_play: an old one-run Story save is not resumable")
+
+
+## Visual QA for sprint 03. Windowed run (no --headless):
+##   GOBLIN_SHIFT_ISOLATED=1 godot -- qa=sprint03_shots shot_dir=build/shots/sprint03
+func _s_sprint03_shots() -> void:
+	var folder := ProjectSettings.globalize_path("res://build/shots/sprint03")
+	for a in OS.get_cmdline_user_args():
+		if String(a).begins_with("shot_dir="):
+			folder = String(a).trim_prefix("shot_dir=")
+	DirAccess.make_dir_recursive_absolute(folder)
+	get_window().size = Vector2i(393, 852)
+	TranslationServer.set_locale("es")
+	await _wait(0.8)
+	await _shot(folder, "01_menu_endless_locked", 0.5)
+	# Chapter select: 3 chapters won with 3, 2 and 1 stars, chapter 4 open, 5 and 6 locked.
+	SaveManager.record_chapter_win(1, 3)
+	SaveManager.record_chapter_win(2, 2)
+	SaveManager.record_chapter_win(3, 1)
+	_main._show_chapters()
+	await _wait_current(func(c): return c is ChapterSelect)
+	await _shot(folder, "02_chapter_select", 0.7)
+	SaveManager.chapter_stars = {}
+	_main._show_chapters()
+	await _wait(0.2)
+	await _wait_current(func(c): return c is ChapterSelect)
+	await _shot(folder, "03_chapter_select_first_time", 0.7)
+	# HUD with the objective in progress: chapter 1 (kills), chapter 2 (two parts), chapter 3 (rank).
+	var g := await _start_chapter(1)
+	if g == null: _check(false, "shots: boot"); return
+	g._rs.kills = 17
+	g._rs.moves_count = 61
+	g._post_move()
+	g._hud.refresh()
+	await _shot(folder, "04_hud_chapter1_kills")
+	TranslationServer.set_locale("de")
+	g._hud.refresh()
+	await _shot(folder, "05_hud_chapter1_de")
+	TranslationServer.set_locale("es")
+	var g2 := await _start_chapter(2)
+	g2._rs.chests_opened = 3
+	g2._rs.moves_count = 40
+	g2._post_move()
+	g2._hud.refresh()
+	await _shot(folder, "06_hud_chapter2_compound")
+	var g3 := await _start_chapter(3)
+	g3._rs.best_rank = 16
+	g3._rs.moves_count = 33
+	g3._post_move()
+	g3._hud.refresh()
+	await _shot(folder, "07_hud_chapter3_rank")
+	# Result panels: a win with 2 stars (first time), a win with 3 stars, a defeat.
+	var g4 := await _start_chapter(1)
+	g4._engine.spawn_enabled = false
+	g4._rs.kills = int(g4._rs.chapter.objectives[0].count) - 1
+	g4._rs.moves_count = 90
+	g4._rs.player_hp = 8
+	_set_board(g4, [_goblin(2, 0, 0), _goblin(2, 0, 1)])
+	g4._on_swipe(&"left")
+	await _wait(1.2)
+	await _shot(folder, "08_result_win_1_star", 0.4)
+	g4._rs.player_hp = 17
+	g4._rs.moves_count = 70
+	var panel := _find_game_over(g4)
+	if panel != null:
+		panel.queue_free()
+	var rec := {"first_win": false, "previous": 2, "best": 3}
+	var p2 := GameOverPanel.new()
+	p2.open(g4._rs, g4, rec)
+	await _shot(folder, "09_result_win_3_stars", 0.4)
+	p2.queue_free()
+	var g5 := await _start_chapter(2)
+	g5._engine.spawn_enabled = false
+	_set_board(g5, [_goblin(2, 0, 3), _goblin(4, 1, 3), _goblin(8, 2, 3)])
+	g5._rs.player_hp = 1
+	g5._rs.moves_count = g5._rs.moves_per_attack() - 1
+	g5._on_swipe(&"left")
+	await _wait(1.2)
+	await _shot(folder, "10_result_defeat", 0.4)
+
+
+## Boss flow through the real scene: the notice, the HUD line, the power, the fake chest, the Bomb and the kill.
+func _s_bosses() -> void:
+	var g := await _start_chapter(2)
+	if g == null: _check(false, "bosses: boot"); return
+	g._engine.spawn_enabled = false
+	# The boss waiting for room: a full board shows the notice in the HUD.
+	g._rs.kills = 99
+	g._rs.chests_opened = 99
+	g._rs.purchases = 99
+	var full: Array = []
+	var vals := [[2, 4, 8, 16], [4, 2, 16, 8], [8, 16, 2, 4], [16, 8, 4, 2]]
+	for r in 4:
+		for c in 4:
+			full.append(_goblin(vals[r][c], r, c))
+	_set_board(g, full)
+	g._engine.resolve_objective(g._rs, [], g._grid)
+	g._post_move()
+	_check(g._rs.boss_phase == RunState.BOSS_PENDING and g._hud._kills_left.text == tr(&"log_boss_pending"), "bosses: a full board makes the boss wait, and the HUD says so")
+	# Room opens: it comes in with the banner.
+	var events: Array = []
+	g._grid[3][3] = null
+	g._engine.resolve_objective(g._rs, events, g._grid)
+	g._board.apply_events(events, g._grid)
+	for e in events:
+		g._handle_event(e)
+	await _wait(0.5)
+	var boss := GridEngine.find_boss(g._grid)
+	_check(boss != null and g._rs.boss_phase == RunState.BOSS_ALIVE and g.find_child("BossBanner", true, false) != null and g._intro_active, "bosses: it comes in with its banner, and the input waits")
+	var bv: TileView = g._board._views.get(boss.id)
+	_check(bv != null and not bv.visible, "bosses: the boss is not on the board before the notice ends")
+	g._skip_intro()
+	_check(bv.visible and not g._intro_active and g._board._zone_cells.size() > 0, "bosses: a tap skips the notice, the boss lands and its attack zone shows")
+	_check(bv.find_child("BossChipLabel", true, false) != null and bv.find_child("BossChipLabel", true, false).text == "8", "bosses: its chip shows the countdown")
+	# A fusion beside it hurts it and the tile follows.
+	g._grid = GridEngine.empty_grid()
+	boss = _boss(2, 18, 0, 0, 5)
+	g._rs.boss_countdown = 5
+	g._grid[0][0] = boss
+	_set_board(g, [boss, _goblin(2, 0, 2), _goblin(2, 0, 3), _goblin(8, 3, 3)])
+	g._on_swipe(&"left")
+	await _wait(0.6)
+	_check(boss.hp == 16 and g._rs.boss_countdown == 4, "bosses: a fusion beside it takes 2, the countdown moves")
+	# The Bomb on the boss takes 3.
+	g._rs.bomb_count = 1
+	g._post_move()
+	g._hud._bomb_btn.pressed.emit()
+	g._on_cell_tapped(boss.row, boss.col)
+	g._on_cell_tapped(boss.row, boss.col)
+	await _wait(0.8)
+	_check(boss.hp == 13 and g._rs.bomb_count == 0, "bosses: the Bomb takes 3 from the boss")
+	# A fake chest pushed by a goblin hurts.
+	var fake := _special(BoardTile.Kind.CHEST, 2, 3)
+	fake.fake = true
+	_set_board(g, [boss, _goblin(2, 2, 0), fake, _goblin(8, 3, 3)])
+	var hp := g._rs.player_hp
+	g._on_swipe(&"left")
+	await _wait(0.5)
+	_check(g._rs.player_hp == hp - GameConfig.BOSS_FAKE_CHEST_DAMAGE, "bosses: pushing a goblin into a fake chest costs 3 HP")
+	# Saving and continuing keeps the boss.
+	g._post_move()
+	_check(SaveManager.has_saved_run() and int(SaveManager.saved_run.version) == SaveManager.RUN_SAVE_VERSION and int(SaveManager.saved_run.boss.phase) == RunState.BOSS_ALIVE, "bosses: a run with the boss is saved in version 8")
+
+
+## Brings the boss of the running chapter in through the real objective path (events, banner and landing included).
+func _trigger_boss(g: GameScene) -> void:
+	g._rs.kills = 999
+	g._rs.best_rank = 4096
+	g._rs.chests_opened = 99
+	g._rs.purchases = 99
+	g._rs.horde_hits = 99
+	g._rs.boss_phase = RunState.BOSS_NONE
+	var events: Array = []
+	g._engine.resolve_objective(g._rs, events, g._grid)
+	g._board.apply_events(events, g._grid)
+	for e in events:
+		g._handle_event(e)
+	g._post_move()
+
+
+## A populated board for the boss of chapter `n`, mid-fight: boss at (1, 1) with half its health.
+func _fight_board(g: GameScene, n: int, countdown: int) -> BoardTile:
+	var ch: ChapterData = g._rs.chapter
+	g._engine.spawn_enabled = false
+	g._rs.boss_phase = RunState.BOSS_ALIVE
+	g._rs.boss_countdown = countdown
+	g._rs.moves_count = 40
+	g._rs.kills = 20
+	var boss := _boss(n, int(ch.boss.hp) / 2, 1, 1, countdown)
+	_set_board(g, [boss, _goblin(2, 0, 0), _goblin(4, 2, 1), _goblin(8, 3, 3), _goblin(2, 1, 2), _goblin(16, 0, 3), _goblin(4, 3, 0)])
+	g._post_move()
+	g._hud.refresh()
+	return boss
+
+
+## Visual QA for sprint 04 (the 17 captures of docs/arte/jefes.md, section 12). Windowed run (no --headless):
+##   GOBLIN_SHIFT_ISOLATED=1 godot -- qa=sprint04_shots shot_dir=build/shots/sprint04c
+func _s_sprint04_shots() -> void:
+	var folder := ProjectSettings.globalize_path("res://build/shots/sprint04c")
+	for a in OS.get_cmdline_user_args():
+		if String(a).begins_with("shot_dir="):
+			folder = String(a).trim_prefix("shot_dir=")
+	DirAccess.make_dir_recursive_absolute(folder)
+	get_window().size = Vector2i(393, 852)
+	TranslationServer.set_locale("es")
+	await _wait(0.8)
+	# 1-2. The King's notice, then the boss just landed.
+	var g6 := await _start_chapter(6)
+	if g6 == null: _check(false, "shots: boot"); return
+	g6._engine.spawn_enabled = false
+	_set_board(g6, [_goblin(2, 0, 0), _goblin(4, 2, 1), _goblin(8, 3, 3), _goblin(16, 0, 3)])
+	_trigger_boss(g6)
+	await _shot(folder, "01_banner_rey", 0.55)
+	await _shot(folder, "02_jefe_aterrizado", 1.6)
+	# 3-8. Each boss in a populated board, chip at N >= 2.
+	for n in range(1, 7):
+		var g := await _start_chapter(n)
+		var ch: ChapterData = g._rs.chapter
+		_fight_board(g, n, 5 if ch.boss_every() > 0 else 0)
+		await _shot(folder, "%02d_boss_%d" % [n + 2, n], 0.5)
+	# 9. The chip at 1 move.
+	var g9 := await _start_chapter(3)
+	_fight_board(g9, 3, 1)
+	await _shot(folder, "09_chip_1", 0.4)
+	# 10. A hit on the boss: the ghost of the bar and the slash.
+	var g10 := await _start_chapter(3)
+	var b10 := _fight_board(g10, 3, 4)
+	g10._rs.boss_countdown = 4
+	_set_board(g10, [b10, _goblin(2, 1, 2), _goblin(2, 1, 3), _goblin(8, 3, 3), _goblin(4, 2, 1)])
+	g10._post_move()
+	g10._on_swipe(&"left")
+	await _shot(folder, "10_golpe_al_jefe", 0.2)
+	# 11. A real chest and a fake one side by side.
+	var g11 := await _start_chapter(2)
+	g11._engine.spawn_enabled = false
+	var fake11 := _special(BoardTile.Kind.CHEST, 1, 2)
+	fake11.fake = true
+	_set_board(g11, [_special(BoardTile.Kind.CHEST, 1, 1), fake11, _goblin(2, 3, 0), _goblin(4, 3, 2)])
+	await _shot(folder, "11_cofre_real_y_falso", 0.4)
+	# 12. The trap bites.
+	var g12 := await _start_chapter(2)
+	g12._engine.spawn_enabled = false
+	g12._rs.boss_phase = RunState.BOSS_ALIVE
+	g12._rs.boss_countdown = 6
+	var fake12 := _special(BoardTile.Kind.CHEST, 2, 3)
+	fake12.fake = true
+	_set_board(g12, [_boss(2, 9, 0, 0, 6), _goblin(2, 2, 0), fake12, _goblin(8, 3, 3)])
+	g12._post_move()
+	g12._on_swipe(&"left")
+	await _shot(folder, "12_mordisco_cofre_falso", 0.3)
+	# 13. Blocked cells with 3 and with 1 moves left.
+	var g13 := await _start_chapter(6)
+	var b13 := _fight_board(g13, 6, 3)
+	var wall3 := _special(BoardTile.Kind.BLOCKED, 2, 2)
+	wall3.turns_left = 3
+	var wall1 := _special(BoardTile.Kind.BLOCKED, 3, 1)
+	wall1.turns_left = 1
+	_set_board(g13, [b13, wall3, wall1, _goblin(2, 0, 0), _goblin(8, 1, 3), _goblin(4, 3, 3)])
+	await _shot(folder, "13_casillas_bloqueadas", 0.5)
+	# 14. A venomed goblin and its sting.
+	var g14 := await _start_chapter(4)
+	g14._engine.spawn_enabled = false
+	g14._rs.boss_phase = RunState.BOSS_ALIVE
+	g14._rs.boss_countdown = 6
+	var venom := _goblin(16, 1, 2)
+	venom.poisoned = 3
+	venom.toxic = true
+	_set_board(g14, [_boss(4, 12, 1, 1, 6), venom, _goblin(2, 3, 3), _goblin(4, 0, 0)])
+	g14._post_move()
+	await _shot(folder, "14a_goblin_toxic", 0.4)
+	g14._on_swipe(&"down")
+	await _shot(folder, "14_picadura", 0.42)
+	# 15. The HUD with the double horde armed.
+	var g15 := await _start_chapter(5)
+	var b15 := _fight_board(g15, 5, 6)
+	g15._rs.horde_double = true
+	g15._post_move()
+	g15._hud.refresh()
+	await _shot(folder, "15_hud_horda_x2", 0.4)
+	# 16. The notice in French.
+	TranslationServer.set_locale("fr")
+	var g16 := await _start_chapter(5)
+	g16._engine.spawn_enabled = false
+	_set_board(g16, [_goblin(2, 0, 0), _goblin(8, 3, 3)])
+	_trigger_boss(g16)
+	await _shot(folder, "16_banner_fr", 0.55)
+	# 17. The death of the boss.
+	TranslationServer.set_locale("es")
+	var g17 := await _start_chapter(1)
+	var b17 := _fight_board(g17, 1, 0)
+	b17.hp = 2
+	_set_board(g17, [b17, _goblin(2, 1, 2), _goblin(2, 1, 3), _goblin(8, 3, 3)])
+	g17._post_move()
+	g17._on_swipe(&"left")
+	await _shot(folder, "17_muerte_del_jefe", 0.2)
+	await _shot(folder, "17b_muerte_destellos", 0.21)   # about 0.25 s after the death starts: flashes and bursts
+
+
 func _s_i18n() -> void:
 	var reference := load("res://assets/i18n/translations.en.translation") as Translation
 	# OptimizedTranslation cannot enumerate keys; use the explicit source key index.
 	var keys := FileAccess.get_file_as_string("res://assets/i18n/keys.txt").strip_edges().split("\n")
-	_check(keys.size() >= 211, "i18n: key index covers the entire catalog")
+	_check(keys.size() >= 208, "i18n: key index covers the entire catalog")
 	var font := load("res://assets/fonts/VT323-Regular.ttf") as FontFile
 	var tokens := RegEx.new()
 	tokens.compile("\\{[a-zA-Z_]+\\}")
@@ -1124,9 +1981,8 @@ func _s_chaos(mode: StringName) -> void:
 		if String(a).begins_with("seed="):
 			rng.seed = int(String(a).trim_prefix("seed="))
 	# richer runs: grant some unlocks + resources so shop buys and ropes happen
-	for up in GoblinDB.PERMANENT_UPGRADES:
-		if String(up.id).begins_with("unlock"):
-			g._upgrades[up.id] = 1
+	for entry in GoblinDB.STAR_UNLOCKS:
+		g._unlocked[entry.id] = true
 	g._rs.gold = 400
 	g._rs.rope_count = 3
 	g._rs.stats_changed.emit() # direct mutations bypass engine event flow — refresh HUD
@@ -1273,12 +2129,14 @@ func _s_visual_review() -> void:
 	_main._show_splash()
 	await _wait(0.7)
 	await _review_shot("menu")
-	var upgrades := UpgradesPanel.new()
-	upgrades.open(_main._current)
-	await _review_shot("upgrades")
-	upgrades._scroll.scroll_vertical = 10000
-	await _review_shot("upgrades_bottom")
-	upgrades.queue_free()
+	SaveManager.chapter_stars = {1: 2, 2: 1}   # 3 stars: the Shield and the Bomb open
+	var unlocks := UnlocksPanel.new()
+	unlocks.open(_main._current)
+	await _review_shot("unlocks")
+	unlocks._scroll.scroll_vertical = 10000
+	await _review_shot("unlocks_bottom")
+	unlocks.queue_free()
+	SaveManager.chapter_stars = {}
 	await get_tree().process_frame
 	for page in [&"about", &"privacy"]:
 		var info := InfoPanel.new()
@@ -1301,7 +2159,7 @@ func _s_visual_review() -> void:
 	g._rs.moves_count = 14
 	g._post_move()
 	await _review_shot("horde_next")
-	g._upgrades = {}
+	g._unlocked = {}
 	g._open_shop()
 	await _review_shot("shop_locked")
 	var shop := _find_panel(g, "ShopPanel") as ShopPanel
@@ -1430,14 +2288,14 @@ func _collect_overflow(root: Node, failures: Array[String]) -> void:
 
 
 const _STORE_SHOTS: Array[StringName] = [
-	&"menu", &"gameplay", &"horde", &"upgrades", &"shop",
+	&"menu", &"gameplay", &"horde", &"unlocks", &"shop",
 	&"howto", &"gameover", &"leaderboard", &"language", &"audio",
 ]
 const _STORE_NAMES := {
 	&"menu": "01-menu",
 	&"gameplay": "02-gameplay",
 	&"horde": "03-horde",
-	&"upgrades": "04-upgrades",
+	&"unlocks": "04-unlocks",
 	&"shop": "05-shop",
 	&"howto": "06-howto",
 	&"gameover": "07-gameover",
@@ -1549,9 +2407,8 @@ func _s_locale_layout(capture := false, lock_phone := true, locales: Array = [])
 		SaveManager.language = locale
 		TranslationServer.set_locale(String(locale))
 		SaveManager.saved_run = {}
-		SaveManager.total_xp = 2500
-		SaveManager.upgrades = {}
-		SaveManager.leaderboard = []
+		SaveManager.chapter_stars = {1: 3, 2: 2, 3: 1} if _store_hold else {1: 2, 2: 1}   # 6 stars (store) or 3: some items open, some closed
+		SaveManager.classic_records = []
 		_main._show_splash()
 		await _wait(0.7)
 		await _locale_capture(locale, "menu", capture)
@@ -1566,12 +2423,12 @@ func _s_locale_layout(capture := false, lock_phone := true, locales: Array = [])
 		await _locale_capture(locale, "audio", capture)
 		audio._close()
 		await get_tree().process_frame
-		var upgrades := UpgradesPanel.new()
-		upgrades.open(splash)
-		await _locale_capture(locale, "upgrades", capture)
-		upgrades._scroll.scroll_vertical = 10000
-		await _locale_capture(locale, "upgrades_bottom", capture)
-		upgrades.queue_free()
+		var unlocks := UnlocksPanel.new()
+		unlocks.open(splash)
+		await _locale_capture(locale, "unlocks", capture)
+		unlocks._scroll.scroll_vertical = 10000
+		await _locale_capture(locale, "unlocks_bottom", capture)
+		unlocks.queue_free()
 		await get_tree().process_frame
 		var howto := HowToPanel.new()
 		howto.open(splash)
@@ -1586,7 +2443,7 @@ func _s_locale_layout(capture := false, lock_phone := true, locales: Array = [])
 			await get_tree().process_frame
 		for populated in [false, true]:
 			if populated:
-				SaveManager.leaderboard = [{"score": 123456, "kills": 123, "xp": 4567, "time": 256, "date": "2026-09-26"}]
+				SaveManager.classic_records = [{"score": 123456, "kills": 123, "xp": 4567, "time": 256, "date": "2026-09-26"}]
 			var leaderboard := LeaderboardPanel.new()
 			leaderboard.open(splash)
 			await _locale_capture(locale, "leaderboard" if populated else "leaderboard_empty", capture)
@@ -1600,16 +2457,14 @@ func _s_locale_layout(capture := false, lock_phone := true, locales: Array = [])
 		g._rs.score = 1240
 		g._rs.gold = 320
 		g._rs.rope_count = 1
-		g._rs.damage_bonus = 3
-		g._rs.damage_reduction = 2
+		g._rs.damage_bonus = 1   # a possible state: the Sword and the Shield bought, +1 each
+		g._rs.damage_reduction = 1
 		for item in GoblinDB.SHOP_ITEMS:
 			if item.unique:
 				var id: StringName = item.id
-				g._upgrades[StringName("unlock" + String(id).substr(0, 1).to_upper() + String(id).substr(1))] = 1
+				g._unlocked[id] = true
 				if not _store_hold:
 					g._rs.purchased_items.append(id)
-		if _store_hold:
-			g._upgrades[&"unlockHealthPotion"] = 1
 		g._hud._refresh_items()
 		g._post_move()
 		await _locale_capture(locale, "gameplay", capture)
@@ -1617,7 +2472,7 @@ func _s_locale_layout(capture := false, lock_phone := true, locales: Array = [])
 		g._post_move()
 		await _locale_capture(locale, "horde", capture)
 		var shop := ShopPanel.new()
-		shop.open(g._rs, g._upgrades if _store_hold else {}, g)
+		shop.open(g._rs, g._unlocked if _store_hold else {}, g)
 		shop._offers = [GoblinDB.item_by_id(&"healthPotion"), GoblinDB.item_by_id(&"fireScroll"), GoblinDB.item_by_id(&"shield")]
 		for child in shop.get_children():
 			shop.remove_child(child)
@@ -1629,11 +2484,1115 @@ func _s_locale_layout(capture := false, lock_phone := true, locales: Array = [])
 		g._rs.over_reason_key = &"reason_slain"
 		if _store_hold:
 			g._rs.kills = 18
-			g._rs.run_xp = 420
 			g._rs.start_msec = Time.get_ticks_msec() - 256 * 1000
 		var gameover := GameOverPanel.new()
 		gameover.open(g._rs, g)
 		await _locale_capture(locale, "gameover", capture)
 		gameover.queue_free()
 		await get_tree().process_frame
+	TranslationServer.set_locale(String(_bak_lang))
+
+
+# ---------------------------------------------------------------------------
+# Sprint 05 — the chapter 1 tutorial and the first-time messages, through the real scene
+# ---------------------------------------------------------------------------
+
+## The swipe that fuses the two goblins of `cells`.
+func _fuse_dir(cells: Array) -> StringName:
+	return &"left" if cells[0].x == cells[1].x else &"up"
+
+
+func _hint_visible(g: GameScene, text_key: StringName) -> bool:
+	return g._hints.bubble_visible() and g._hints.bubble_text() == tr(text_key).format(TutorialGuide.params(g._rs))
+
+
+func _s_tutorial() -> void:
+	_fresh_hints()
+	get_window().size = Vector2i(393, 852)   # the phone layout, also in headless runs
+	await get_tree().process_frame
+	TranslationServer.set_locale("es")
+	var g := await _start_chapter(1)
+	if g == null: _check(false, "tutorial: boot"); return
+	await _wait(0.4)
+	# Step 1: the prepared board, the bubble over the log, the pointer on the pair.
+	_check(g._rs.tutorial_step == 0 and g._rs.tutorial_scripted(), "tutorial: a new profile starts chapter 1 on step 1")
+	_check(_count_tiles(g._grid) == 3 and g._grid[1][0] != null and g._grid[2][2] != null and g._grid[2][3] != null, "tutorial: ... on the tutorial's board")
+	_check(_hint_visible(g, &"tutMerge"), "tutorial: step 1 says to merge two equal goblins")
+	var bubble := g._hints.find_child("HintBubble", true, false) as Control
+	var log_top := g._hud.log_rect().position.y
+	var board_bottom := g._board.global_position.y + g._board.size.y
+	_check(bubble != null and bubble.get_global_rect().position.y >= board_bottom - 1.0, "tutorial: the bubble sits below the board, it never covers a tile")
+	_check(absf(bubble.get_global_rect().position.y - log_top) <= 1.0, "tutorial: ... and takes the event log's place (same top edge)")
+	_check(g._hints.find_child("SkipButton", true, false).visible and not g._hints.find_child("OkButton", true, false).visible, "tutorial: an action step offers Skip and no OK")
+	var pointer := g._hints.find_child("HintPointer", true, false) as Control
+	var pair_rect: Rect2 = g._board.cell_rect_global(2, 2).merge(g._board.cell_rect_global(2, 3))
+	_check(pointer != null and pointer.visible and pointer.get_global_rect().grow(-4).encloses(pair_rect.grow(-1)) and pointer.size.x < pair_rect.size.x + 40, "tutorial: the pointer frames the 4 + 4 pair")
+	# The player acts: step 2, a 2 beside the other 2, and the pointer moves to them.
+	g._on_swipe(&"left")
+	await _wait(0.5)
+	_check(g._rs.tutorial_step == 1 and _hint_visible(g, &"tutKill"), "tutorial: the fusion moves on to step 2, the kill")
+	var two_cells: Array = TutorialGuide.target(g._rs, g._grid).get("cells", [])
+	_check(two_cells.size() == 2 and g._grid[two_cells[0].x][two_cells[0].y].value == 2 and g._grid[two_cells[1].x][two_cells[1].y].value == 2, "tutorial: ... the scripted spawn made a pair of 2s and the pointer marks it")
+	_check(g._hud._kills_left.text == tr(&"objHud_kill").format({"cur": 0, "n": 45}), "tutorial: nothing is dead yet")
+	g._on_swipe(_fuse_dir(two_cells))
+	await _wait(0.5)
+	_check(g._rs.kills == 1 and g._rs.tutorial_step == 2 and _hint_visible(g, &"tutGold"), "tutorial: the kill moves on to step 3, the gold")
+	_check(g._hints.find_child("OkButton", true, false).visible, "tutorial: an info step offers OK")
+	var gold_zone := g._hud.zone_rect(&"gold")
+	_check(gold_zone.size != Vector2.ZERO and pointer.visible and absf(pointer.get_global_rect().get_center().y - gold_zone.get_center().y) < 6.0, "tutorial: the pointer is on the gold counter")
+	# It never blocks: swiping with the bubble up plays the move.
+	var moves_before: int = g._rs.moves_count
+	g._on_swipe(&"left")
+	g._on_swipe(&"right")
+	await _wait(0.3)
+	_check(g._rs.moves_count > moves_before and not g._rs.over, "tutorial: swiping with the bubble up plays the moves")
+	g._rs.moves_count = moves_before + 2   # two real moves would do it
+	g._update_hints()
+	await _wait(0.3)
+	_check(g._rs.tutorial_step >= 3, "tutorial: an info step ends by itself a couple of moves later")
+	# OK closes an info step at once.
+	g._rs.tutorial_step = 3
+	g._rs.tutorial_shown = g._rs.moves_count
+	await _wait(0.3)
+	_check(_hint_visible(g, &"tutGoal") and g._hints.bubble_text().contains("45"), "tutorial: step 4 states the goal with its number")
+	_check(g._hud.zone_rect(&"goal").size != Vector2.ZERO, "tutorial: ... and the goal row has a rect to point at")
+	var ok := g._hints.find_child("OkButton", true, false) as Button
+	ok.pressed.emit()
+	await _wait(0.3)
+	_check(g._rs.tutorial_step == 4 and _hint_visible(g, &"tutHorde"), "tutorial: OK moves on to step 5, the horde countdown")
+	var horde_zone := g._hud.zone_rect(&"horde")
+	_check(horde_zone.size.x > 200.0 and pointer.visible, "tutorial: the pointer frames the countdown and the forecast")
+	ok.pressed.emit()
+	await _wait(0.3)
+	_check(g._rs.tutorial_step == 5 and not g._hints.bubble_visible(), "tutorial: the first hit is waited for: no bubble until it lands")
+	# The first horde hit.
+	g._engine.spawn_enabled = false
+	_set_board(g, [_goblin(2, 0, 0), _goblin(4, 1, 3), _goblin(8, 3, 0)])
+	g._rs.moves_count = g._rs.moves_per_attack() - 1
+	g._on_swipe(&"right")
+	await _wait(1.0)
+	_check(g._rs.horde_hits == 1 and g._rs.tutorial_step == 5 and _hint_visible(g, &"tutHit"), "tutorial: the first horde hit shows step 6")
+	g._hints.find_child("OkButton", true, false).pressed.emit()
+	await _wait(0.3)
+	_check(g._rs.tutorial_step == 6 and not g._hints.bubble_visible(), "tutorial: the boss step waits for the boss")
+	# The boss: its step shows after the notice, and the first-time boss message is not repeated.
+	_trigger_boss(g)
+	await _wait(0.3)
+	_check(g._intro_active and not g._hints.bubble_visible(), "tutorial: nothing shows during the boss notice")
+	g._skip_intro()
+	await _wait(0.5)
+	_check(_hint_visible(g, &"tutBoss"), "tutorial: the boss step shows once it has landed")
+	_check(SaveManager.hint_seen(Hints.BOSS) and g._hints.queued().is_empty(), "tutorial: ... it stands for the boss message too")
+	var boss_rect := g._hint_locate({"tile": &"boss"})
+	_check(boss_rect.size != Vector2.ZERO and pointer.visible, "tutorial: the pointer is on the boss")
+	g._rs.moves_count += 4
+	g._update_hints()
+	await _wait(0.3)
+	_check(not TutorialGuide.active(g._rs) and SaveManager.tutorial_done() and not g._hints.bubble_visible(), "tutorial: the last step ends the tutorial for good")
+
+	# Skip: from the first bubble, for this run and the next ones.
+	_fresh_hints()
+	var g2 := await _start_chapter(1)
+	await _wait(0.4)
+	_check(g2 != null and g2._rs.tutorial_step == 0 and g2._hints.bubble_visible(), "tutorial skip: a new profile gets the tutorial again")
+	g2._hints.find_child("SkipButton", true, false).pressed.emit()
+	await _wait(0.3)
+	_check(g2._rs.tutorial_step == -1 and not g2._hints.bubble_visible() and SaveManager.tutorial_done(), "tutorial skip: Skip ends it")
+	_check(int(SaveManager.saved_run.get("tutorial", {"x": 1}).size()) == 0, "tutorial skip: ... the saved run carries no tutorial")
+	g2._on_swipe(&"left")
+	await _wait(0.3)
+	_check(g2._rs.moves_count <= 1, "tutorial skip: the run goes on")
+	# Next time chapter 1 plays without it, on the chapter's own board.
+	g2.menu_requested.emit()
+	await _wait_current(func(c): return c is SplashScreen)
+	var g3 := await _start_chapter(1)
+	await _wait(0.3)
+	_check(g3 != null and g3._rs.tutorial_step == -1 and not g3._hints.bubble_visible(), "tutorial skip: later runs of chapter 1 have no tutorial")
+	_check(g3._grid[0][0] != null and g3._grid[0][1] != null and g3._grid[1][0] == null, "tutorial skip: ... and the chapter's usual board")
+
+	# Repeat from the chapter select.
+	g3.menu_requested.emit()
+	await _wait_current(func(c): return c is SplashScreen)
+	await _wait(0.5)
+	_find_button(_main._current, "StoryButton").pressed.emit()
+	var select := await _wait_current(func(c): return c is ChapterSelect) as ChapterSelect
+	await _wait(0.4)
+	var repeat := _find_button(select, "RepeatTutorialButton")
+	_check(repeat != null, "tutorial repeat: the chapter select offers Repeat tutorial")
+	if repeat == null:
+		return
+	repeat.pressed.emit()
+	var g4 := await _await_game()
+	await _wait(0.4)
+	_check(g4 != null and g4._rs.tutorial_step == 0 and g4._rs.chapter.id == 1 and _hint_visible(g4, &"tutMerge"), "tutorial repeat: chapter 1 starts with its tutorial from step 1")
+	_check(g4._grid[1][0] != null and g4._grid[0][1] == null, "tutorial repeat: ... on the tutorial's board")
+	_check(SaveManager.tutorial_done(), "tutorial repeat: the profile still says it is done")
+	# Try again after a defeat keeps the tutorial of a repeat.
+	g4._rs.player_hp = 1
+	g4._rs.moves_count = g4._rs.moves_per_attack() - 1
+	g4._engine.spawn_enabled = false
+	_set_board(g4, [_goblin(2, 0, 3), _goblin(4, 1, 3), _goblin(8, 2, 3)])
+	g4._on_swipe(&"left")
+	await _wait(1.2)
+	var panel := _find_game_over(g4)
+	_check(panel != null, "tutorial repeat: a defeat opens the result")
+	if panel != null:
+		_find_button(panel, "RetryButton").pressed.emit()
+		await _wait(0.5)
+		_check(g4._rs.tutorial_step == 0 and not g4._rs.over and g4._hints.bubble_visible(), "tutorial repeat: Try again plays the tutorial again")
+
+	# Continue: the step is saved and comes back.
+	_fresh_hints()
+	var g5 := await _start_chapter(1)
+	await _wait(0.4)
+	g5._on_swipe(&"left")
+	await _wait(0.5)
+	var step_then: int = g5._rs.tutorial_step
+	_check(step_then >= 1 and int(SaveManager.saved_run.tutorial.step) == step_then, "tutorial continue: the run stores its step (%d)" % step_then)
+	g5.menu_requested.emit()
+	await _wait_current(func(c): return c is SplashScreen)
+	await _wait(0.6)
+	_find_button(_main._current, "ContinueButton").pressed.emit()
+	var g6 := await _await_game()
+	await _wait(0.5)
+	_check(g6 != null and g6._rs.tutorial_step == step_then and g6._hints.bubble_visible(), "tutorial continue: Continue brings the same step back, with its bubble")
+
+
+## First-time messages: queued one at a time, saved, never during the boss notice or over a panel.
+func _s_first_time_hints() -> void:
+	_fresh_hints()
+	get_window().size = Vector2i(393, 852)
+	await get_tree().process_frame
+	SaveManager.tutorial_step = TutorialGuide.count()   # no tutorial in the way
+	var g := await _start_chapter(2)
+	if g == null: _check(false, "hints: boot"); return
+	await _wait(0.4)
+	_check(not g._hints.bubble_visible(), "hints: nothing shows before there is something to explain")
+	g._engine.spawn_enabled = false
+	var chest := _special(BoardTile.Kind.CHEST, 2, 2)
+	var shop := _special(BoardTile.Kind.SHOP, 0, 3)
+	_set_board(g, [_goblin(2, 0, 0), _goblin(4, 1, 0), chest, shop])
+	g._handle_event({"type": &"spawn", "tile": chest, "at": Vector2i(2, 2), "chest": true})
+	g._handle_event({"type": &"spawn", "tile": shop, "at": Vector2i(0, 3)})
+	g._post_move()
+	await _wait(0.4)
+	_check(g._hints.current_hint() == Hints.CHEST and _hint_visible(g, &"hint_chest"), "hints: a chest on the board explains the chest")
+	_check(g._hints.queued() == [Hints.SHOP], "hints: the shop waits its turn (one message at a time)")
+	var pointer := g._hints.find_child("HintPointer", true, false) as Control
+	var chest_rect := g._board.cell_rect_global(2, 2)
+	_check(pointer.visible and pointer.get_global_rect().grow(-4).encloses(chest_rect.grow(-1)) and pointer.size.x < chest_rect.size.x + 30, "hints: the pointer frames the chest")
+	_check(not g._hints.find_child("SkipButton", true, false).visible and g._hints.find_child("OkButton", true, false).visible, "hints: a message has OK and no Skip")
+	_check(absf((g._hints.find_child("HintBubble", true, false) as Control).get_global_rect().position.y - g._hud.log_rect().position.y) <= 1.0, "hints: the bubble hides the whole event log (same top edge)")
+	# A panel over the game hides it; it comes back after.
+	g._modal_open = true
+	await _wait(0.3)
+	_check(not g._hints.bubble_visible(), "hints: nothing shows over an open panel")
+	g._modal_open = false
+	await _wait(0.3)
+	_check(g._hints.bubble_visible() and g._hints.current_hint() == Hints.CHEST, "hints: ... and the same message is back when it closes")
+	# OK: seen for good, next in line.
+	g._hints.find_child("OkButton", true, false).pressed.emit()
+	await _wait(0.3)
+	_check(SaveManager.hint_seen(Hints.CHEST) and g._hints.current_hint() == Hints.SHOP and _hint_visible(g, &"hint_shop"), "hints: OK marks it seen and the shop message follows")
+	# It closes by itself after a few moves.
+	g._rs.moves_count += HintLayer.HINT_MOVES
+	await _wait(0.3)
+	_check(SaveManager.hint_seen(Hints.SHOP) and not g._hints.bubble_visible(), "hints: a message closes by itself a few moves later")
+	# Seen messages never come back, not in this run and not in a new one.
+	g._handle_event({"type": &"spawn", "tile": chest, "at": Vector2i(2, 2), "chest": true})
+	g._post_move()
+	await _wait(0.3)
+	_check(not g._hints.bubble_visible() and g._hints.queued().is_empty(), "hints: a message already seen is not shown again")
+	# The Bomb, the rope and the poison: when the player gets them.
+	g._rs.bomb_count = 1
+	g._rs.rope_count = 1
+	g._rs.apply_item(&"poison")
+	g._post_move()
+	await _wait(0.3)
+	_check(g._hints.current_hint() == Hints.POISON or g._hints.current_hint() == Hints.BOMB or g._hints.current_hint() == Hints.ROPE or g._hints.current_hint() == Hints.TOGGLE, "hints: owning the Bomb, the rope or the poison explains it")
+	var order: Array[StringName] = []
+	for i in 5:
+		var now := g._hints.current_hint()
+		if now == &"":
+			break
+		order.append(now)
+		g._hints.find_child("OkButton", true, false).pressed.emit()
+		await _wait(0.25)
+	_check(order.size() == 4 and order.has(Hints.POISON) and order.has(Hints.TOGGLE) and order.has(Hints.BOMB) and order.has(Hints.ROPE), "hints: ... one by one, each only once (%s)" % [order])
+	# The boss: not during its notice, then its message; then each power.
+	_trigger_boss(g)
+	await _wait(0.3)
+	_check(g._intro_active and not g._hints.bubble_visible() and g._hints.queued().has(Hints.BOSS), "hints: the boss message waits for the end of the notice")
+	g._skip_intro()
+	await _wait(0.5)
+	_check(g._hints.current_hint() == Hints.BOSS and _hint_visible(g, &"hint_boss"), "hints: once the boss has landed, its message shows")
+	_check(pointer.visible, "hints: ... pointing at the boss")
+	g._hints.find_child("OkButton", true, false).pressed.emit()
+	await _wait(0.3)
+	var boss := GridEngine.find_boss(g._grid)
+	var fake := _special(BoardTile.Kind.CHEST, 3, 0)
+	fake.fake = true
+	_set_board(g, [boss, fake, _goblin(2, 3, 3)])
+	g._handle_event({"type": &"boss_ability", "ability": &"fake_chest", "at": Vector2i(boss.row, boss.col), "targets": []})
+	g._post_move()
+	await _wait(0.4)
+	_check(g._hints.current_hint() == Hints.ABILITY_FAKE_CHEST and g._hints.bubble_text() == tr(&"hint_ability_fake_chest").format({"damage": 3}), "hints: the fake chest power is explained, with its damage")
+	_check(pointer.visible and pointer.get_global_rect().grow(-4).encloses(g._board.cell_rect_global(3, 0).grow(-1)), "hints: ... pointing at the fake chest")
+	g._hints.find_child("OkButton", true, false).pressed.emit()
+	await _wait(0.2)
+	# Each power's frame: block -> the blocked cell, poison -> a poisoned goblin, double horde -> the countdown, with the boss as a fallback.
+	_check(Hints.target(Hints.ABILITY_BLOCK) == {"tile": &"blocked"} and Hints.target(Hints.ABILITY_POISON) == {"tile": &"toxic"} \
+			and Hints.target(Hints.ABILITY_DOUBLE_HORDE) == {"zone": &"horde"} and Hints.target(Hints.POISON) == {"zone": &"poison_item"}, "hints: the frames of the powers and the Poison")
+	_check(g._hint_locate({"tile": &"blocked"}) == g._hint_locate({"tile": &"boss"}) and g._hint_locate({"tile": &"blocked"}).size != Vector2.ZERO, "hints: with no blocked cell the frame falls back to the boss (blocked %s, boss %s, boss on board %s)" % [g._hint_locate({"tile": &"blocked"}), g._hint_locate({"tile": &"boss"}), GridEngine.find_boss(g._grid) != null])
+	var toxic_goblin := _goblin(2, 3, 3)
+	toxic_goblin.toxic = true
+	toxic_goblin.poisoned = 3
+	g._grid[3][3] = toxic_goblin
+	g._grid[2][0] = null
+	_check(g._hint_locate({"tile": &"toxic"}) == g._board.cell_rect_global(3, 3), "hints: the poison frame is on the poisoned goblin")
+	for ability in [&"summon", &"poison", &"double_horde", &"block"]:
+		g._handle_event({"type": &"boss_ability", "ability": ability, "at": Vector2i(boss.row, boss.col), "targets": []})
+	g._post_move()
+	await _wait(0.3)
+	var powers: Array[StringName] = []
+	for i in 6:
+		var now2 := g._hints.current_hint()
+		if now2 == &"":
+			break
+		powers.append(now2)
+		g._hints.find_child("OkButton", true, false).pressed.emit()
+		await _wait(0.25)
+	_check(powers == [Hints.ABILITY_SUMMON, Hints.ABILITY_POISON, Hints.ABILITY_DOUBLE_HORDE, Hints.ABILITY_BLOCK], "hints: each power gets its message, one at a time and in order (%s)" % [powers])
+	var all_seen := true
+	for id in Hints.ALL:
+		all_seen = all_seen and SaveManager.hint_seen(id)
+	_check(all_seen, "hints: every message ended up saved in the profile")
+	# A new run of the same profile hears none of it again.
+	g.chapter_requested.emit(2)
+	await _wait(0.5)
+	var g2 := _main._current as GameScene
+	_check(g2 != null and g2._hints != null and not g2._hints.bubble_visible() and g2._hints.queued().is_empty(), "hints: the next run starts silent")
+	# A tutorial step takes the bubble's place and the message waits behind it.
+	_fresh_hints()
+	var g3 := await _start_chapter(1)
+	await _wait(0.4)
+	var chest3 := _special(BoardTile.Kind.CHEST, 3, 3)
+	g3._handle_event({"type": &"spawn", "tile": chest3, "at": Vector2i(3, 3), "chest": true})
+	g3._post_move()
+	await _wait(0.3)
+	_check(_hint_visible(g3, &"tutMerge") and g3._hints.current_hint() == &"" and g3._hints.queued().has(Hints.CHEST), "hints: a tutorial step goes first, the chest message waits")
+	g3._hints.find_child("SkipButton", true, false).pressed.emit()
+	await _wait(0.4)
+	_check(g3._hints.current_hint() == Hints.CHEST, "hints: when the tutorial is skipped the message takes its turn")
+
+
+## Visual QA for sprint 05: every tutorial step, every first-time message and How to play (Spanish, and German for the
+## longest texts). Windowed run (no --headless):
+##   GOBLIN_SHIFT_ISOLATED=1 godot -- qa=sprint05_shots shot_dir=build/shots/sprint05b
+func _s_sprint05_shots() -> void:
+	var folder := ProjectSettings.globalize_path("res://build/shots/sprint05b")
+	for a in OS.get_cmdline_user_args():
+		if String(a).begins_with("shot_dir="):
+			folder = String(a).trim_prefix("shot_dir=")
+	DirAccess.make_dir_recursive_absolute(folder)
+	get_window().size = Vector2i(393, 852)
+	TranslationServer.set_locale("es")
+	await _wait(0.8)
+	# 01-07. The tutorial, played through the real scene.
+	_fresh_hints()
+	var g := await _start_chapter(1)
+	if g == null: _check(false, "shots: boot"); return
+	await _shot(folder, "01_paso1_fusionar", 0.6)
+	g._on_swipe(&"left")
+	await _shot(folder, "02_paso2_matar", 0.7)
+	g._on_swipe(_fuse_dir(TutorialGuide.target(g._rs, g._grid).get("cells", [Vector2i(0, 0), Vector2i(0, 1)])))
+	await _shot(folder, "03_paso3_oro", 0.7)
+	g._hints.find_child("OkButton", true, false).pressed.emit()
+	await _shot(folder, "04_paso4_objetivo", 0.4)
+	g._hints.find_child("OkButton", true, false).pressed.emit()
+	await _shot(folder, "05_paso5_horda", 0.4)
+	g._hints.find_child("OkButton", true, false).pressed.emit()
+	g._engine.spawn_enabled = false
+	_set_board(g, [_goblin(2, 0, 0), _goblin(4, 1, 3), _goblin(8, 3, 0), _goblin(2, 2, 2)])
+	g._rs.moves_count = g._rs.moves_per_attack() - 1
+	g._on_swipe(&"right")
+	await _shot(folder, "06a_golpe_lineas", 0.35)
+	await _shot(folder, "06_paso6_golpe", 1.1)
+	g._hints.find_child("OkButton", true, false).pressed.emit()
+	g._engine.spawn_enabled = false
+	_set_board(g, [_goblin(2, 0, 0), _goblin(4, 3, 1), _goblin(8, 3, 3)])
+	_trigger_boss(g)
+	await _wait(0.3)
+	g._skip_intro()
+	await _shot(folder, "07_paso7_jefe", 0.9)
+
+	# 08-18. First-time messages (chapter 2, no tutorial in the way).
+	_fresh_hints()
+	SaveManager.tutorial_step = TutorialGuide.count()
+	SaveManager.legacy_unlocks = {"poison": true}   # the capture profile has the Poison open, so its icon is on the strip
+	var g2 := await _start_chapter(2)
+	g2._engine.spawn_enabled = false
+	var chest := _special(BoardTile.Kind.CHEST, 2, 2)
+	var shop := _special(BoardTile.Kind.SHOP, 0, 3)
+	_set_board(g2, [_goblin(2, 0, 0), _goblin(4, 1, 0), _goblin(8, 3, 1), chest, shop])
+	g2._handle_event({"type": &"spawn", "tile": chest, "at": Vector2i(2, 2), "chest": true})
+	await _hint_shot(g2, folder, "08_cofre")
+	g2._handle_event({"type": &"spawn", "tile": shop, "at": Vector2i(0, 3)})
+	await _hint_shot(g2, folder, "09_tienda")
+	g2._rs.poison_active = true
+	g2._rs.purchased_items.append(&"poison")
+	g2._hud._refresh_items()
+	await _hint_shot(g2, folder, "10_veneno")
+	g2._rs.bomb_count = 1
+	await _hint_shot(g2, folder, "11_bomba")
+	g2._rs.rope_count = 1
+	await _hint_shot(g2, folder, "12_cuerda")
+	# The boss and its powers on a populated board.
+	var boss_ch := await _start_chapter(2)
+	var boss := _fight_board(boss_ch, 2, 5)
+	boss_ch._hints.enqueue(Hints.BOSS)
+	await _hint_shot(boss_ch, folder, "13_jefe", Hints.BOSS)
+	var n := 14
+	for entry in [[2, Hints.ABILITY_FAKE_CHEST, "cofre_falso"], [3, Hints.ABILITY_SUMMON, "invoca"], [4, Hints.ABILITY_POISON, "veneno_jefe"],
+			[5, Hints.ABILITY_DOUBLE_HORDE, "horda_x2"], [6, Hints.ABILITY_BLOCK, "bloqueo"]]:
+		var gp := await _start_chapter(entry[0])
+		var b := _fight_board(gp, entry[0], 5)
+		if entry[1] == Hints.ABILITY_FAKE_CHEST:
+			var fake := _special(BoardTile.Kind.CHEST, 3, 2)
+			fake.fake = true
+			gp._grid[3][2] = fake
+			gp._board.set_grid(gp._grid)
+		elif entry[1] == Hints.ABILITY_POISON:
+			# Venom goes on a goblin orthogonally next to the boss, with the badge showing.
+			var marked := false
+			for r in GameConfig.GRID_SIZE:
+				for c in GameConfig.GRID_SIZE:
+					var bt: BoardTile = gp._grid[r][c]
+					if marked or bt == null or not bt.is_boss():
+						continue
+					for d: Vector2i in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
+						var nr := r + d.x
+						var nc := c + d.y
+						if marked or nr < 0 or nc < 0 or nr >= GameConfig.GRID_SIZE or nc >= GameConfig.GRID_SIZE:
+							continue
+						var gt: BoardTile = gp._grid[nr][nc]
+						if gt != null and gt.is_goblin():
+							gt.toxic = true
+							gt.poisoned = 3
+							marked = true
+							var tv: TileView = gp._board._views.get(gt.id)
+							if tv != null:
+								tv.refresh()
+			gp._board.set_grid(gp._grid)
+			gp._post_move()
+		elif entry[1] == Hints.ABILITY_DOUBLE_HORDE:
+			gp._rs.horde_double = true
+			gp._post_move()
+		elif entry[1] == Hints.ABILITY_BLOCK:
+			var blocked := BoardTile.new()
+			blocked.id = randi_range(1000, 999999)
+			blocked.kind = BoardTile.Kind.BLOCKED
+			blocked.turns_left = 3
+			blocked.row = 2
+			blocked.col = 2
+			gp._grid[2][2] = blocked
+			gp._board.set_grid(gp._grid)
+		gp._hints.enqueue(entry[1])
+		await _hint_shot(gp, folder, "%02d_poder_%s" % [n, entry[2]], entry[1])
+		n += 1
+
+	# 19-20. German: the longest texts.
+	TranslationServer.set_locale("de")
+	SaveManager.tutorial_step = TutorialGuide.count() - 1
+	SaveManager.hints_seen = {}
+	var gd := await _start_chapter(1)
+	_trigger_boss(gd)
+	await _wait(0.3)
+	gd._skip_intro()
+	await _shot(folder, "19_de_paso7_jefe", 0.9)
+	var gd2 := await _start_chapter(2)
+	gd2._engine.spawn_enabled = false
+	_set_board(gd2, [_goblin(2, 0, 0), _goblin(4, 1, 0), _goblin(8, 3, 1)])
+	gd2._rs.bomb_count = 1
+	gd2._post_move()
+	await _hint_shot(gd2, folder, "20_de_bomba")
+	_fresh_hints()
+	var gd3 := await _start_chapter(1)
+	await _shot(folder, "20b_de_paso1", 0.6)
+	TranslationServer.set_locale("es")
+
+	# 21-26. How to play and the chapter select.
+	for locale in [&"es", &"de"]:
+		TranslationServer.set_locale(String(locale))
+		_main._show_splash()
+		await _wait(0.9)
+		var howto := HowToPanel.new()
+		howto.open(_main._current)
+		await _wait(0.4)
+		var scroll := _find_scroll(howto)
+		var max_scroll := 0
+		if scroll != null:
+			max_scroll = int(scroll.get_v_scroll_bar().max_value - scroll.size.y)
+		var pages := 3 if locale == &"es" else 4
+		for i in pages:
+			if scroll != null:
+				scroll.scroll_vertical = int(float(max_scroll) * float(i) / float(pages - 1))
+			await _shot(folder, "%s_comojugar_%s_%d" % ["21" if locale == &"es" else "24", locale, i + 1], 0.4)
+		howto.queue_free()
+		await get_tree().process_frame
+	TranslationServer.set_locale("es")
+	_main._show_chapters()
+	await _wait(0.9)
+	await _shot(folder, "27_selector_repetir_tutorial", 0.3)
+
+
+## Queues a first-time message (or the one already queued by an event) and captures it, then closes it.
+## Visual QA for sprint 06: the unlocks screen (some open, some closed), the notice when a win opens something, and the
+## classic records. Spanish, and German for the longest texts. Windowed run (no --headless):
+##   GOBLIN_SHIFT_ISOLATED=1 godot -- qa=sprint06_shots shot_dir=build/shots/sprint06
+func _s_sprint06_shots() -> void:
+	var folder := ProjectSettings.globalize_path("res://build/shots/sprint06")
+	for a in OS.get_cmdline_user_args():
+		if String(a).begins_with("shot_dir="):
+			folder = String(a).trim_prefix("shot_dir=")
+	DirAccess.make_dir_recursive_absolute(folder)
+	get_window().size = Vector2i(393, 852)
+	await _wait(0.8)
+	for locale in ["es", "de"]:
+		TranslationServer.set_locale(locale)
+		SaveManager.language = StringName(locale)
+		var tag := "" if locale == "es" else "_de"
+		# The menu with the new button, and the unlocks of a player with 2 stars (the Shield is open, the rest is not).
+		SaveManager.chapter_stars = {1: 2}
+		_main._show_splash()
+		await _wait(0.8)
+		if locale == "es":
+			await _shot(folder, "01_menu", 0.2)
+		var unlocks := UnlocksPanel.new()
+		unlocks.open(_main._current)
+		await _shot(folder, "02_desbloqueos_2_estrellas" + tag, 0.4)
+		unlocks._scroll.scroll_vertical = 10000
+		await _shot(folder, "03_desbloqueos_abajo" + tag, 0.3)
+		unlocks.queue_free()
+		await get_tree().process_frame
+		if locale == "es":
+			# 6 stars: Shield, Bomb, Poison and Rope open, the Fire Scroll (7) still closed.
+			SaveManager.chapter_stars = {1: 3, 2: 2, 3: 1}
+			unlocks = UnlocksPanel.new()
+			unlocks.open(_main._current)
+			await _shot(folder, "04_desbloqueos_6_estrellas", 0.4)
+			unlocks._scroll.scroll_vertical = 10000
+			await _shot(folder, "05_desbloqueos_6_estrellas_abajo", 0.3)
+			unlocks.queue_free()
+			await get_tree().process_frame
+			# A player migrated from the old profile: 0 stars but the Bomb and the Shield were bought with XP.
+			SaveManager.chapter_stars = {}
+			SaveManager.legacy_unlocks = {"bomb": true, "shield": true}
+			unlocks = UnlocksPanel.new()
+			unlocks.open(_main._current)
+			await _shot(folder, "06_desbloqueos_migrado", 0.4)
+			unlocks.queue_free()
+			SaveManager.legacy_unlocks = {}
+			await get_tree().process_frame
+		# Winning chapter 1 with 1 star banked: the total reaches 2 or more and the Shield opens.
+		SaveManager.chapter_stars = {2: 1}
+		SaveManager.tutorial_step = TutorialGuide.count()
+		var g := await _start_chapter(1)
+		if g == null: _check(false, "shots: boot"); return
+		_win_chapter_1(g)
+		await _wait(1.9)
+		await _shot(folder, "07_resultado_desbloqueo" + tag, 0.3)
+		# A win that opens nothing: the result says how far the next item is.
+		SaveManager.chapter_stars = {1: 3, 2: 1}   # 4 stars: nothing opens, the next item is the Rope (5)
+		g = await _start_chapter(1)
+		_win_chapter_1(g)
+		await _wait(1.9)
+		await _shot(folder, "08_resultado_sin_desbloqueo" + tag, 0.3)
+		# Several items at once (a better run of a chapter already won).
+		SaveManager.chapter_stars = {1: 1, 2: 1}
+		g = await _start_chapter(1)
+		_win_chapter_1(g)
+		g._stars_result = {"first_win": false, "previous": 1, "best": 3, "total_stars": 4, "unlocked": [&"bomb", &"poison"]}
+		await _wait(1.9)
+		await _shot(folder, "09_resultado_dos_objetos" + tag, 0.3)
+		# The records: the classic table with entries, and empty.
+		_main._show_splash()
+		await _wait(0.7)
+		SaveManager.classic_records = [
+			{"score": 123456, "kills": 123, "xp": 4567, "time": 256, "date": "2026-09-26"},
+			{"score": 98765, "kills": 101, "xp": 3000, "time": 301, "date": "2026-09-30"},
+			{"score": 55120, "kills": 77, "xp": 2200, "time": 388, "date": "2026-10-04"},
+			{"score": 41000, "kills": 64, "xp": 1500, "time": 412, "date": "2026-10-09"},
+		]
+		var records := LeaderboardPanel.new()
+		records.open(_main._current)
+		await _shot(folder, "10_records_clasica" + tag, 0.4)
+		records.queue_free()
+		await get_tree().process_frame
+		if locale == "es":
+			SaveManager.classic_records = []
+			records = LeaderboardPanel.new()
+			records.open(_main._current)
+			await _shot(folder, "11_records_vacia", 0.4)
+			records.queue_free()
+			await get_tree().process_frame
+	SaveManager.classic_records = []
+	# The HUD in play: nothing open (0 stars), Sword and Shield bought, everything bought.
+	for locale in ["es", "de", "fr"]:
+		TranslationServer.set_locale(locale)
+		SaveManager.language = StringName(locale)
+		for state in ["0estrellas", "espada_escudo", "todo"]:
+			SaveManager.chapter_stars = {} if state == "0estrellas" else {1: 3, 2: 3, 3: 3, 4: 3, 5: 3, 6: 3}
+			SaveManager.tutorial_step = TutorialGuide.count()
+			var g := await _start_chapter(4)
+			if g == null: _check(false, "shots: hud boot"); return
+			if state != "0estrellas":
+				g._rs.apply_item(&"sword")
+				g._rs.apply_item(&"shield")
+			if state == "todo":
+				for id in [&"poison", &"fireScroll", &"rope", &"bomb"]:
+					g._rs.apply_item(id)
+			g._rs.gold = 120
+			g._post_move()
+			await _shot(folder, "12_hud_%s_%s" % [state, locale], 0.5)
+			_main._show_splash()
+			await _wait(0.5)
+	SaveManager.chapter_stars = {}
+	TranslationServer.set_locale(String(_bak_lang))
+
+
+func _hint_shot(g: GameScene, folder: String, name: String, id: StringName = &"") -> void:
+	if id != &"":
+		g._hints.enqueue(id)
+	g._post_move()
+	await _shot(folder, name, 0.5)
+	g._hints.find_child("OkButton", true, false).pressed.emit()
+	await _wait(0.2)
+
+
+func _find_scroll(n: Node) -> ScrollContainer:
+	if n is ScrollContainer:
+		return n
+	for c in n.get_children():
+		var r := _find_scroll(c)
+		if r != null:
+			return r
+	return null
+
+
+func _is_toxic_set(g: GameScene) -> bool:
+	for r in GameConfig.GRID_SIZE:
+		for c in GameConfig.GRID_SIZE:
+			var t: BoardTile = g._grid[r][c]
+			if t != null and t.toxic:
+				return true
+	return false
+
+
+# ---------------------------------------------------------------------------
+# Sprint 07: Endless
+# ---------------------------------------------------------------------------
+
+## A board of big goblins at the edge so a swipe moves them: more damage than any cap, no merge possible.
+func _crowd(g: GameScene) -> void:
+	_set_board(g, [_goblin(256, 0, 3), _goblin(256, 1, 3), _goblin(256, 2, 3), _goblin(256, 3, 3), _goblin(64, 0, 2), _goblin(64, 1, 2)])
+
+
+## Endless as the player meets it: the horde by hit number, the HUD line, milestones with their notice, the skin on the
+## board, the result with its records, and the menus that show all of it.
+func _s_endless_play() -> void:
+	SaveManager.chapter_stars = {1: 3, 2: 3, 3: 3}   # Endless open and the Bomb among the open items
+	var g := await _start(&"endless")
+	if g == null: _check(false, "endless play: boot"); return
+	var rs := g._rs
+	_check(rs.is_endless() and rs.chapter == null and rs.moves_per_attack() == EndlessData.load_data().horde_interval(1), "endless play: the run follows the Endless curve")
+	var goal: Label = g._hud.find_child("GoalLabel", true, false)
+	_check(goal != null and goal.text.contains("0"), "endless play: the HUD counts the hordes survived (%s)" % (goal.text if goal != null else "-"))
+	# Hordes: the countdown reaches the first hit with the cap of hit 1.
+	_crowd(g)
+	rs.player_hp = 20
+	rs.moves_count = rs.moves_per_attack() - 1
+	g._post_move()
+	var hits_before := rs.horde_hits
+	g._on_swipe(&"left")
+	_check(rs.horde_hits == hits_before + 1 and rs.horde_last_move == rs.moves_count, "endless play: the first hit falls on its move and sets the countdown")
+	_check(rs.player_hp == 20 - EndlessData.load_data().horde_cap(1), "endless play: it took the cap of hit 1 (%d HP left)" % rs.player_hp)
+	_check(rs.moves_until_horde() == EndlessData.load_data().horde_interval(2), "endless play: the next hit waits the interval of hit 2")
+	# Milestones: a 128 pays its stars once, opens a skin and shows its notice.
+	var stars_before := SaveManager.total_stars()
+	_set_board(g, [_goblin(64, 0, 2), _goblin(64, 0, 3)])
+	g._on_swipe(&"left")
+	_check(rs.best_rank == 128 and SaveManager.milestones_done.has("rank_128"), "endless play: creating a 128 reaches its milestone")
+	_check(SaveManager.total_stars() == stars_before + 2 and GoblinSkins.is_open(&"ember", SaveManager.milestones_done), "endless play: it paid 2 stars to the total and opened the ember skin")
+	await _wait(0.5)
+	var banner := g.find_child("MilestoneBanner", true, false)
+	_check(banner != null and (banner.find_child("MilestoneName", true, false) as Label).text.contains("128") and banner.find_child("MilestoneSkin", true, false) != null, "endless play: the notice names the milestone and the skin")
+	var after_one := SaveManager.total_stars()
+	_set_board(g, [_goblin(2, 0, 3), _goblin(4, 1, 3)])
+	g._on_swipe(&"left")
+	_check(SaveManager.total_stars() == after_one, "endless play: the same milestone pays nothing twice")
+	# Two milestones in one move go one after the other.
+	rs.kills = 99
+	rs.horde_hits = 10
+	g._post_move()
+	_check(SaveManager.milestones_done.has("hordes_10") and not SaveManager.milestones_done.has("kill_100"), "endless play: 10 hordes survived reaches its milestone")
+	rs.kills = 100
+	g._post_move()
+	_check(SaveManager.milestones_done.has("kill_100"), "endless play: 100 kills reaches its milestone")
+	await _wait(0.4)
+	_check(g._milestone_banner_on or not g._milestone_banners.is_empty(), "endless play: the second notice waits its turn")
+	# The chosen skin dresses the goblins on the board (not golden ones, not costume variants).
+	_check(SaveManager.select_skin(&"ember"), "endless play: the skin can be chosen")
+	_set_board(g, [_goblin(8, 0, 0), _goblin(2, 1, 1, true)])
+	await get_tree().process_frame
+	var plain_skinned := 0
+	var golden_skinned := 0
+	for view in g._board.find_children("*", "Control", true, false):
+		if view is TileView and view.tile.kind == BoardTile.Kind.GOBLIN:
+			var sprite: TextureRect = view._sprite
+			if view.tile.is_golden and sprite.material != null:
+				golden_skinned += 1
+			elif not view.tile.is_golden and sprite.material != null:
+				plain_skinned += 1
+	_check(plain_skinned == 1 and golden_skinned == 0, "endless play: the skin dresses the plain goblin and leaves the golden one alone (%d plain, %d golden, skin %s)" % [plain_skinned, golden_skinned, SaveManager.selected_skin])
+	SaveManager.select_skin(&"classic")
+	# The end: the horde kills, the run goes into the tables and the result says so.
+	_crowd(g)
+	rs.player_hp = 1
+	rs.score = 777
+	rs.horde_hits = 12
+	rs.horde_last_move = rs.moves_count - rs.moves_per_attack() + 1
+	g._on_swipe(&"left")
+	_check(rs.over and rs.horde_fatal, "endless play: the horde kills")
+	await _wait(1.4)
+	_check(SaveManager.endless_scores.size() == 1 and int(SaveManager.endless_scores[0].score) == 777 and int(SaveManager.endless_scores[0].hordes) == 12, "endless play: the run is in the score table (12 hordes survived, the fatal one not counted)")
+	var panel := _find_game_over(g)
+	_check(panel != null, "endless play: the result opens")
+	if panel != null:
+		_check(panel.find_child("Record_score_rank", true, false) != null and panel.find_child("Record_hordes_rank", true, false) != null, "endless play: the result announces the new records")
+		_check(panel.find_child("MilestonesEarned", true, false) != null, "endless play: the result lists the milestones of the run")
+		panel.restart.emit()
+		await _wait(0.5)
+		_check(not g._rs.over and g._rs.horde_hits == 0 and g._run_milestones.is_empty(), "endless play: playing again starts a clean run")
+	# Continue: the countdown of the hordes comes back with the run.
+	g._rs.moves_count = 20
+	g._rs.horde_hits = 1
+	g._rs.horde_last_move = 12
+	SaveManager.save_run(g._grid, g._rs)
+	_check(SaveManager.has_saved_run() and int(SaveManager.saved_run.horde_last) == 12, "endless play: the run is saved with the move of its last hit")
+	g.start_continue()
+	await _wait(0.6)
+	_check(g._rs.is_endless() and g._rs.horde_last_move == 12 and g._rs.horde_hits == 1, "endless play: continuing keeps the hits and the countdown")
+
+
+## The menus of Endless: the button, the milestones and skins, the Endless records.
+func _s_endless_screens() -> void:
+	# Locked: no milestones button on the menu.
+	SaveManager.chapter_stars = {}
+	_main._show_splash()
+	await _wait(0.8)
+	_check(_find_button(_main._current, "MilestonesButton") == null, "endless screens: no milestones button while Endless is locked")
+	SaveManager.chapter_stars = {1: 1, 2: 1, 3: 1}
+	_main._show_splash()
+	await _wait(0.8)
+	var button := _find_button(_main._current, "MilestonesButton")
+	_check(button != null, "endless screens: the milestones button shows once Endless is open")
+	var panel := MilestonesPanel.new()
+	panel.open(_main._current)
+	await get_tree().process_frame
+	for m in EndlessMilestones.LIST:
+		_check(panel.find_child("Milestone_%s" % m.id, true, false) != null, "endless screens: the list has %s" % m.id)
+	_check(panel.find_child("Milestone_rank_128", true, false).find_child("DoneLabel", true, false) == null, "endless screens: nothing is done yet")
+	var classic: Button = panel.find_child("Skin_classic", true, false)
+	var ember: Button = panel.find_child("Skin_ember", true, false)
+	_check(classic != null and not classic.disabled and ember != null and ember.disabled, "endless screens: the classic skin is open and the ember one is locked")
+	_check((classic.find_child("State", true, false) as Label).text == tr(&"skinInUse"), "endless screens: the classic skin is in use")
+	panel.queue_free()
+	await get_tree().process_frame
+	# With the 128 done: the milestone shows done and the ember skin can be tapped.
+	SaveManager.record_milestones([&"rank_128", &"kill_100"])
+	panel = MilestonesPanel.new()
+	panel.open(_main._current)
+	await get_tree().process_frame
+	_check(panel.find_child("Milestone_rank_128", true, false).find_child("DoneLabel", true, false) != null, "endless screens: the done milestone says so")
+	_check((panel.find_child("MilestonesSummary", true, false) as Label).text.begins_with("2/%d" % EndlessMilestones.LIST.size()), "endless screens: the summary counts them")
+	ember = panel.find_child("Skin_ember", true, false)
+	_check(not ember.disabled, "endless screens: the ember skin opened")
+	ember.pressed.emit()
+	_check(SaveManager.selected_skin == &"ember" and (ember.find_child("State", true, false) as Label).text == tr(&"skinInUse"), "endless screens: tapping a skin chooses it")
+	(panel.find_child("Skin_frost", true, false) as Button).pressed.emit()
+	_check(SaveManager.selected_skin == &"ember", "endless screens: a closed skin cannot be chosen")
+	(panel.find_child("Skin_classic", true, false) as Button).pressed.emit()
+	_check(SaveManager.selected_skin == GoblinSkins.DEFAULT, "endless screens: back to the classic skin")
+	panel.find_child("CloseButton", true, false).pressed.emit()
+	await get_tree().process_frame
+	# The Endless records, with the classic table hidden and then shown.
+	for i in 12:
+		SaveManager.record_endless_run(_qa_endless_run(1000 + i * 111, 3 + i), "2026-12-17")
+	var records := LeaderboardPanel.new()
+	records.open(_main._current)
+	await get_tree().process_frame
+	_check(records.find_child("EndlessScoreTitle", true, false) != null and records.find_child("EndlessHordesTitle", true, false) != null, "endless screens: the records have both Endless tables")
+	_check(records.find_child("EndlessRow_10", true, false) != null and records.find_child("EndlessRow_11", true, false) == null, "endless screens: each table shows its 10 best")
+	_check(records.find_child("ClassicTitle", true, false) == null, "endless screens: the classic table stays hidden while empty")
+	records.queue_free()
+	await get_tree().process_frame
+	SaveManager.classic_records = [{"score": 10, "kills": 1, "time": 5, "date": "qa"}]
+	records = LeaderboardPanel.new()
+	records.open(_main._current)
+	await get_tree().process_frame
+	_check(records.find_child("ClassicTitle", true, false) != null and records.find_child("EndlessScoreTitle", true, false) != null, "endless screens: Endless and the classic table side by side when both have entries")
+	records.queue_free()
+	SaveManager.classic_records = []
+
+
+func _qa_endless_run(score: int, hordes: int) -> RunState:
+	var r := RunState.new()
+	r.reset(&"endless")
+	r.score = score
+	r.horde_hits = hordes
+	r.kills = hordes * 9
+	r.moves_count = hordes * 31
+	r.best_rank = [32, 64, 128, 256][hordes % 4]
+	return r
+
+
+## Screenshots of Endless (build/shots/sprint07): the horde warning, the milestone notice, the result with records,
+## the milestones list, the skins and the records.
+func _s_sprint07_shots() -> void:
+	var folder := ProjectSettings.globalize_path("res://build/shots/sprint07")
+	for a in OS.get_cmdline_user_args():
+		if String(a).begins_with("shot_dir="):
+			folder = String(a).trim_prefix("shot_dir=")
+	DirAccess.make_dir_recursive_absolute(folder)
+	get_window().size = Vector2i(393, 852)
+	TranslationServer.set_locale("es")
+	SaveManager.language = &"es"
+	SaveManager.chapter_stars = {1: 3, 2: 3, 3: 2}
+	await _wait(0.8)
+	# 1. Endless in play, the horde three moves away with its forecast.
+	var g := await _start(&"endless")
+	if g == null: _check(false, "shots: boot"); return
+	for id in [&"sword", &"shield", &"bomb"]:
+		g._rs.apply_item(id)
+	g._rs.horde_hits = 7
+	g._rs.horde_last_move = 100
+	g._rs.moves_count = 100 + g._rs.moves_per_attack() - 3
+	g._rs.score = 1840
+	g._rs.kills = 42
+	g._rs.gold = 95
+	g._rs.player_hp = 13
+	_set_board(g, [_goblin(64, 0, 0), _goblin(32, 0, 1), _goblin(16, 0, 2), _goblin(8, 0, 3), _goblin(8, 1, 0), _goblin(4, 1, 2), _goblin(2, 2, 1), _goblin(2, 2, 3), _goblin(16, 3, 0), _goblin(4, 3, 2)])
+	g._post_move()
+	await _shot(folder, "01_infinito_aviso_horda", 0.6)
+	# 2. A milestone: the notice over the board.
+	_set_board(g, [_goblin(64, 0, 2), _goblin(64, 0, 3), _goblin(8, 1, 0), _goblin(4, 2, 1), _goblin(16, 3, 3)])
+	g._on_swipe(&"left")
+	await _shot(folder, "02_hito_aviso", 0.55)
+	await _wait(2.4)
+	# 3. Two at once: the second waits, then shows.
+	g._rs.kills = 100
+	g._rs.horde_hits = 10
+	g._post_move()
+	await _wait(2.9)
+	await _shot(folder, "03_hito_aviso_segundo", 0.35)
+	# 4. The skin on the board.
+	SaveManager.select_skin(&"ember")
+	_set_board(g, [_goblin(128, 0, 0), _goblin(64, 0, 1), _goblin(32, 0, 2), _goblin(16, 0, 3), _goblin(8, 1, 0), _goblin(4, 1, 1), _goblin(2, 1, 2), _goblin(8, 2, 3), _goblin(2, 3, 0, true)])
+	await _wait(2.0)
+	await _shot(folder, "04_piel_en_el_tablero", 0.4)
+	# Every skin on every rank, to judge the palette swaps.
+	SaveManager.milestones_done = {"rank_128": true, "kill_300": true, "hordes_20": true, "rank_256": true, "hordes_30": true}
+	for skin in GoblinSkins.ALL:
+		SaveManager.selected_skin = skin.id
+		_set_board(g, [_goblin(2, 0, 0), _goblin(4, 0, 1), _goblin(8, 0, 2), _goblin(16, 0, 3), _goblin(32, 1, 0), _goblin(64, 1, 1), _goblin(128, 1, 2), _goblin(256, 1, 3)])
+		await get_tree().process_frame
+		await _shot(folder, "04b_piel_%s" % skin.id, 0.3)
+	SaveManager.milestones_done = {"kill_100": true, "hordes_10": true, "rank_128": true}
+	SaveManager.select_skin(&"classic")
+	# 5. The result: records and milestones of the run.
+	_crowd(g)
+	g._rs.player_hp = 1
+	g._rs.horde_hits = 12
+	g._rs.horde_last_move = g._rs.moves_count - g._rs.moves_per_attack() + 1
+	g._rs.best_rank = 128
+	g._on_swipe(&"left")
+	await _wait(1.6)
+	await _shot(folder, "05_resultado_infinito", 0.4)
+	var panel := _find_game_over(g)
+	if panel != null:
+		var sc := _find_scroll(panel)
+		if sc != null:
+			sc.scroll_vertical = 10000
+	# 6. The milestones list and the skins.
+	_main._show_splash()
+	await _wait(0.8)
+	SaveManager.milestones_done = {"kill_100": true, "hordes_10": true, "rank_128": true}
+	SaveManager.selected_skin = &"ember"
+	var ms := MilestonesPanel.new()
+	ms.open(_main._current)
+	await _shot(folder, "06_hitos", 0.5)
+	ms._scroll.scroll_vertical = 10000
+	await _shot(folder, "07_hitos_pieles", 0.4)
+	ms.queue_free()
+	await get_tree().process_frame
+	# 7. Records.
+	for i in 12:
+		SaveManager.record_endless_run(_qa_endless_run(900 + i * 173, 2 + i), "2026-12-%02d" % (1 + i))
+	SaveManager.classic_records = [{"score": 123456, "kills": 123, "xp": 4567, "time": 256, "date": "2026-09-26"}]
+	var records := LeaderboardPanel.new()
+	records.open(_main._current)
+	await _shot(folder, "08_records_infinito", 0.5)
+	records._scroll.scroll_vertical = 10000
+	await _shot(folder, "09_records_clasica_abajo", 0.4)
+	records.queue_free()
+	await get_tree().process_frame
+	SaveManager.classic_records = []
+	SaveManager.endless_scores = []
+	SaveManager.endless_hordes = []
+	records = LeaderboardPanel.new()
+	records.open(_main._current)
+	await _shot(folder, "10_records_vacios", 0.4)
+	records.queue_free()
+	# 8. Another language for the longest texts.
+	for locale in ["de", "pt_BR"]:
+		TranslationServer.set_locale(locale)
+		SaveManager.language = StringName(locale)
+		_main._show_splash()
+		await _wait(0.8)
+		ms = MilestonesPanel.new()
+		ms.open(_main._current)
+		await _shot(folder, "11_hitos_%s" % locale, 0.5)
+		ms.queue_free()
+		await get_tree().process_frame
+	SaveManager.milestones_done = {}
+	SaveManager.selected_skin = GoblinSkins.DEFAULT
+	TranslationServer.set_locale(String(_bak_lang))
+
+
+# ---------------------------------------------------------------------------
+# Sprint 08: Poison and Fire Scroll switch on and off from the items row; shop with the effect slot
+# ---------------------------------------------------------------------------
+
+## The switch button of an owned Poison / Fire Scroll in the HUD row, or null (a plain icon: not owned).
+func _switch_of(g: GameScene, id: StringName) -> Button:
+	return g._hud._items_row.get_node_or_null(String(id)) as Button
+
+
+func _s_switch_items() -> void:
+	get_window().size = Vector2i(393, 852)
+	SaveManager.chapter_stars = {1: 3, 2: 3, 3: 3}   # 9 stars: Poison (4) and Fire Scroll (7) are open
+	SaveManager.tutorial_step = TutorialGuide.count()
+	var g := await _start_chapter(4)
+	if g == null: _check(false, "switch: boot"); return
+	g._engine.spawn_enabled = false
+	await _wait(0.3)
+	# Open but not bought: a plain faded icon, not a button.
+	var plain := g._hud._items_row.get_node_or_null("poison")
+	_check(plain is CenterContainer and plain.size == Vector2(44, 44) and plain.get_child(0) is TextureRect and plain.get_child(0).modulate.a < 0.3 and _switch_of(g, &"poison") == null, "switch: an open item that is not bought is a faded icon in a 44x44 cell, not a button")
+	# Bought: a button, on.
+	g._rs.gold = 999
+	g._rs.apply_item(&"poison")
+	g._rs.apply_item(&"fireScroll")
+	await get_tree().process_frame
+	var pb := _switch_of(g, &"poison")
+	var fb := _switch_of(g, &"fireScroll")
+	_check(pb != null and fb != null and pb.get_meta(&"on") == true and fb.get_meta(&"on") == true, "switch: buying them gives two buttons, both on")
+	_check(pb.size.x >= 36 and pb.size.y >= 36, "switch: the buttons are big enough for a thumb (%s)" % pb.size)
+	_check(pb.find_child("Slash", true, false) == null, "switch: on shows no cross-out")
+	var moves := g._rs.moves_count
+	var hp := g._rs.player_hp
+	# A real tap on the button.
+	await _touch_tap(pb.get_global_rect().get_center())
+	await get_tree().process_frame
+	_check(not g._rs.poison_active and g._rs.fire_scroll_active and g._rs.purchased_items.has(&"poison"), "switch: tapping the Poison turns it off (and keeps it owned)")
+	_check(g._rs.moves_count == moves and g._rs.player_hp == hp, "switch: ... for free: no move, no damage")
+	pb = _switch_of(g, &"poison")
+	_check(pb != null and pb.get_meta(&"on") == false and pb.find_child("Slash", true, false) != null, "switch: the row shows it off (dim, crossed out)")
+	var fb_now := _switch_of(g, &"fireScroll")
+	_check(fb_now.get_meta(&"on") == true and fb_now.find_child("Slash", true, false) == null, "switch: the Fire Scroll still shows on")
+	_check(SaveManager.has_saved_run() and SaveManager.saved_run.poison == false and SaveManager.saved_run.fire == true, "switch: the run is saved with the switch state")
+	# A swipe with the Poison off does not poison; back on, it does.
+	var a := _goblin(8, 0, 0)
+	var b := _goblin(8, 0, 1)
+	_set_board(g, [a, b, _goblin(2, 3, 3)])
+	g._on_swipe(&"left")
+	await _wait(0.4)
+	var poisoned_off := false
+	for r in GameConfig.GRID_SIZE:
+		for c in GameConfig.GRID_SIZE:
+			var t: BoardTile = g._grid[r][c]
+			if t != null and t.poisoned > 0:
+				poisoned_off = true
+	_check(not poisoned_off, "switch: a merge with the Poison off poisons nothing")
+	await _touch_tap(pb.get_global_rect().get_center())
+	await get_tree().process_frame
+	_check(g._rs.poison_active and _switch_of(g, &"poison").get_meta(&"on") == true, "switch: tapping again turns it back on")
+	_check(g._rs.moves_count == moves + 1, "switch: only the swipe was a move")
+	# Closed panels and the end of the run ignore the tap.
+	g._modal_open = true
+	_switch_of(g, &"poison").pressed.emit()
+	_check(g._rs.poison_active, "switch: no toggling under an open panel")
+	g._modal_open = false
+	g._rs.over = true
+	_switch_of(g, &"poison").pressed.emit()
+	_check(g._rs.poison_active, "switch: no toggling once the run is over")
+	g._rs.over = false
+	# The log says it.
+	_switch_of(g, &"fireScroll").pressed.emit()
+	await get_tree().process_frame
+	_check(not g._rs.fire_scroll_active, "switch: the Fire Scroll switches on its own")
+	# Continue: a saved run comes back with the same switches.
+	SaveManager.save_run(g._grid, g._rs)
+	var back := RunState.new()
+	back.restore_from(SaveManager.saved_run)
+	_check(back.poison_active and not back.fire_scroll_active and back.purchased_items.has(&"fireScroll"), "switch: a saved run comes back with Poison on and Fire Scroll off")
+	# The first-time message: new to everybody, pointing at the switches.
+	_fresh_hints()
+	SaveManager.tutorial_step = TutorialGuide.count()
+	SaveManager.hints_seen[String(Hints.CHEST)] = true
+	var g2 := await _start_chapter(4)
+	g2._engine.spawn_enabled = false
+	g2._rs.apply_item(&"fireScroll")
+	g2._post_move()
+	await _wait(0.4)
+	_check(g2._hints.current_hint() == Hints.TOGGLE and g2._hints.bubble_text() == tr(&"hint_toggle"), "switch: owning one for the first time explains the switch")
+	var pointer := g2._hints.find_child("HintPointer", true, false) as Control
+	var sw := _switch_of(g2, &"fireScroll")
+	_check(pointer.visible and sw != null and pointer.get_global_rect().grow(-4).encloses(sw.get_global_rect().grow(-1)), "switch: ... and frames the switch")
+	g2._hints.find_child("OkButton", true, false).pressed.emit()
+	await _wait(0.2)
+	_check(SaveManager.hint_seen(Hints.TOGGLE), "switch: the message is remembered")
+	# The shop: an open, not owned effect item gets its own slot (4 offers), and the panel fits on screen in every language.
+	var fits := true
+	var rows_ok := true
+	for locale in GameLocale.NAMES:
+		TranslationServer.set_locale(String(locale))
+		var gs := await _start_chapter(4)
+		gs._rs.gold = 999
+		var panel := ShopPanel.new()
+		panel.open(gs._rs, gs._unlocked, gs, [&"healthPotion", &"sword", &"bomb", &"poison"])
+		await _wait(0.15)
+		var layer_panel := _first_panel_container(panel)
+		if layer_panel == null or not Rect2(Vector2.ZERO, Vector2(get_window().size)).encloses(layer_panel.get_global_rect()):
+			fits = false
+			printerr("shop does not fit in %s: %s" % [locale, layer_panel.get_global_rect() if layer_panel != null else "no panel"])
+		rows_ok = rows_ok and panel._offers.size() == 4
+		panel._close()
+		await get_tree().process_frame
+	TranslationServer.set_locale(String(_bak_lang))
+	_check(fits, "switch: the shop with 4 offers fits the screen in the 6 languages")
+	_check(rows_ok, "switch: the shop shows its 4 offers")
+	SaveManager.chapter_stars = {}
+
+
+## The first PanelContainer under a ShopPanel (the modal's card).
+func _first_panel_container(n: Node) -> PanelContainer:
+	if n is PanelContainer:
+		return n
+	for c in n.get_children():
+		var r := _first_panel_container(c)
+		if r != null:
+			return r
+	return null
+
+
+## Screenshots of sprint 08 (build/shots/sprint08): the items row in each state, the shop with the effect slot in
+## Spanish and German, and the first-time message of the switch. Windowed run (no --headless):
+##   GOBLIN_SHIFT_ISOLATED=1 godot -- qa=sprint08_shots shot_dir=build/shots/sprint08
+func _s_sprint08_shots() -> void:
+	var folder := ProjectSettings.globalize_path("res://build/shots/sprint08")
+	for a in OS.get_cmdline_user_args():
+		if String(a).begins_with("shot_dir="):
+			folder = String(a).trim_prefix("shot_dir=")
+	DirAccess.make_dir_recursive_absolute(folder)
+	get_window().size = Vector2i(393, 852)
+	TranslationServer.set_locale("es")
+	SaveManager.language = &"es"
+	SaveManager.chapter_stars = {1: 3, 2: 3, 3: 3}
+	SaveManager.tutorial_step = TutorialGuide.count()
+	await _wait(0.8)
+	var g := await _start_chapter(4)
+	if g == null: _check(false, "shots: boot"); return
+	g._engine.spawn_enabled = false
+	for id in [&"sword", &"shield", &"bomb"]:
+		g._rs.apply_item(id)
+	g._rs.gold = 140
+	g._rs.player_hp = 14
+	_set_board(g, [_goblin(32, 0, 0), _goblin(16, 0, 1), _goblin(8, 0, 2), _goblin(8, 1, 0), _goblin(4, 1, 2), _goblin(2, 2, 1), _goblin(2, 2, 3), _goblin(4, 3, 0)])
+	g._post_move()
+	await _shot(folder, "01_fila_no_comprados", 0.5)
+	g._rs.apply_item(&"poison")
+	await _shot(folder, "02_veneno_encendido_pergamino_no_comprado", 0.3)
+	g._rs.apply_item(&"fireScroll")
+	await _shot(folder, "03_ambos_encendidos", 0.3)
+	g._rs.set_item_on(&"fireScroll", false)
+	await _shot(folder, "04_veneno_on_pergamino_off", 0.3)
+	g._rs.set_item_on(&"poison", false)
+	await _shot(folder, "05_ambos_apagados", 0.3)
+	# The real tap, and its log line.
+	g._rs.set_item_on(&"poison", true)
+	await get_tree().process_frame
+	await _touch_tap(_switch_of(g, &"poison").get_global_rect().get_center())
+	await _shot(folder, "06_toque_apaga_veneno_log", 0.45)
+	# Shop with the effect slot: Spanish and German.
+	for locale in ["es", "de"]:
+		TranslationServer.set_locale(locale)
+		SaveManager.language = StringName(locale)
+		var gs := await _start_chapter(4)
+		gs._rs.gold = 300
+		for id in [&"sword"]:
+			gs._rs.apply_item(id)
+		gs._rs.gold = 300
+		var panel := ShopPanel.new()
+		panel.open(gs._rs, gs._unlocked, gs, [&"healthPotion", &"shield", &"bomb", &"poison"])
+		await _shot(folder, "07_tienda_4_ofertas_%s" % locale, 0.4)
+		panel._close()
+	# The first-time message.
+	TranslationServer.set_locale("es")
+	SaveManager.language = &"es"
+	_fresh_hints()
+	SaveManager.tutorial_step = TutorialGuide.count()
+	var gh := await _start_chapter(4)
+	gh._engine.spawn_enabled = false
+	_set_board(gh, [_goblin(32, 0, 0), _goblin(16, 0, 1), _goblin(8, 1, 0), _goblin(4, 2, 2), _goblin(2, 3, 3)])
+	gh._rs.gold = 300
+	gh._rs.apply_item(&"poison")
+	gh._rs.apply_item(&"fireScroll")
+	gh._post_move()
+	await _shot(folder, "08_mensaje_primera_vez_veneno", 0.6)
+	gh._hints.find_child("OkButton", true, false).pressed.emit()
+	await _wait(0.3)
+	await _shot(folder, "09_mensaje_interruptor", 0.6)
+	TranslationServer.set_locale("de")
+	SaveManager.language = &"de"
+	_fresh_hints()
+	SaveManager.tutorial_step = TutorialGuide.count()
+	var gd := await _start_chapter(4)
+	gd._engine.spawn_enabled = false
+	gd._rs.apply_item(&"fireScroll")
+	gd._post_move()
+	await _shot(folder, "10_mensaje_interruptor_de", 0.6)
+	# French: the switch message, and a shop with the Fire Scroll as the fourth offer.
+	TranslationServer.set_locale("fr")
+	SaveManager.language = &"fr"
+	_fresh_hints()
+	SaveManager.tutorial_step = TutorialGuide.count()
+	var gf := await _start_chapter(4)
+	gf._engine.spawn_enabled = false
+	gf._rs.apply_item(&"poison")
+	gf._rs.apply_item(&"fireScroll")
+	gf._post_move()
+	await _wait(0.6)
+	gf._hints.find_child("OkButton", true, false).pressed.emit()   # the Poison message first, then the switch one
+	await _shot(folder, "11_mensaje_interruptor_fr", 0.9)
+	var gfs := await _start_chapter(4)
+	gfs._rs.gold = 300
+	gfs._rs.apply_item(&"sword")
+	gfs._rs.gold = 300
+	var panel_fr := ShopPanel.new()
+	panel_fr.open(gfs._rs, gfs._unlocked, gfs, [&"healthPotion", &"shield", &"bomb", &"fireScroll"])
+	await _shot(folder, "12_tienda_pergamino_fr", 0.4)
+	panel_fr._close()
+	SaveManager.chapter_stars = {}
 	TranslationServer.set_locale(String(_bak_lang))

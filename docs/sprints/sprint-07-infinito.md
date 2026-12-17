@@ -1,6 +1,6 @@
 # Sprint 07 · Infinito con las reglas nuevas
 
-**Estado:** pendiente.
+**Estado:** terminado (2026-12-17).
 
 ## Objetivo
 
@@ -13,14 +13,14 @@ Que Infinito sea el modo de récord: mismas reglas y objetos que Historia, sin j
 
 ## Tareas
 
-- [ ] **Horda que escala** por número de golpe (tope e intervalo), en lugar del escalado por nivel
-- [ ] **Tiendas** con la cadencia nueva
-- [ ] **Hitos:** crear un 128, crear un 256, sobrevivir a 20 hordas, etc. Cada uno da estrellas una vez; algunos dan una piel
-- [ ] **Récords nuevos** de Infinito (puntuación y hordas superadas)
-- [ ] Desbloqueo al ganar el capítulo 3
-- [ ] Textos en los 6 idiomas
+- [x] **Horda que escala** por número de golpe (tope e intervalo), en lugar del escalado por nivel
+- [x] **Tiendas** con la cadencia nueva
+- [x] **Hitos:** crear un 128, crear un 256, sobrevivir a 20 hordas, etc. Cada uno da estrellas una vez; algunos dan una piel
+- [x] **Récords nuevos** de Infinito (puntuación y hordas superadas)
+- [x] Desbloqueo al ganar el capítulo 3
+- [x] Textos en los 6 idiomas
 
 ## Hecho cuando
 
-- [ ] `tools/dev.sh test` en verde
-- [ ] Bot greedy en Infinito con todos los desbloqueos: la partida termina siempre (no hay cura infinita) y dura más que un capítulo. Cifras en el devlog
+- [x] `tools/dev.sh test` en verde
+- [x] Bot greedy en Infinito con todos los desbloqueos: la partida termina siempre (no hay cura infinita) y dura más que un capítulo. Cifras en el devlog

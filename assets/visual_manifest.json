@@ -1022,6 +1022,240 @@
       "sha256": "a626f67d0cecf8d1dedbfb43c559e46b1ef68d4532729e8358ad60719a3b511f"
     },
     {
+      "path": "assets/sprites/bosses/blocked.png",
+      "family": "bosses",
+      "size": [
+        32,
+        32
+      ],
+      "frames": 1,
+      "frame_size": [
+        32,
+        32
+      ],
+      "colors": 9,
+      "alpha": "binary",
+      "source": "tools/generate_bosses.py",
+      "rights": "project-authored Pillow art",
+      "sha256": "5ea70de8942fb4e5eeb4269b9866abff12a06e28cd787310e3bc5dc89876e43a"
+    },
+    {
+      "path": "assets/sprites/bosses/boss_1.png",
+      "family": "bosses",
+      "size": [
+        32,
+        32
+      ],
+      "frames": 1,
+      "frame_size": [
+        32,
+        32
+      ],
+      "colors": 15,
+      "alpha": "binary",
+      "source": "tools/generate_bosses.py",
+      "rights": "project-authored Pillow art",
+      "sha256": "817b89d44b3c57cb90d281214e8681316786425459ef3d6188c6bc7f617e6bcc"
+    },
+    {
+      "path": "assets/sprites/bosses/boss_1_idle.png",
+      "family": "bosses",
+      "size": [
+        192,
+        32
+      ],
+      "frames": 6,
+      "frame_size": [
+        32,
+        32
+      ],
+      "colors": 15,
+      "alpha": "binary",
+      "source": "tools/generate_bosses.py",
+      "rights": "project-authored Pillow art",
+      "sha256": "ce6319feaad402583bd03a3930d8bd879e74227147c475646203b0b553ed9eb7"
+    },
+    {
+      "path": "assets/sprites/bosses/boss_2.png",
+      "family": "bosses",
+      "size": [
+        32,
+        32
+      ],
+      "frames": 1,
+      "frame_size": [
+        32,
+        32
+      ],
+      "colors": 15,
+      "alpha": "binary",
+      "source": "tools/generate_bosses.py",
+      "rights": "project-authored Pillow art",
+      "sha256": "5b4f0096f5174b9343878045b390f45298b4b6dbb9f5d3d1d18220baafa5380b"
+    },
+    {
+      "path": "assets/sprites/bosses/boss_2_idle.png",
+      "family": "bosses",
+      "size": [
+        192,
+        32
+      ],
+      "frames": 6,
+      "frame_size": [
+        32,
+        32
+      ],
+      "colors": 15,
+      "alpha": "binary",
+      "source": "tools/generate_bosses.py",
+      "rights": "project-authored Pillow art",
+      "sha256": "979d06d27cdc86c6cb12af431d437cdff6248c0728d565ccc01b02c1768b0744"
+    },
+    {
+      "path": "assets/sprites/bosses/boss_3.png",
+      "family": "bosses",
+      "size": [
+        32,
+        32
+      ],
+      "frames": 1,
+      "frame_size": [
+        32,
+        32
+      ],
+      "colors": 12,
+      "alpha": "binary",
+      "source": "tools/generate_bosses.py",
+      "rights": "project-authored Pillow art",
+      "sha256": "661826f73d600762a998754a035551a16f9dc7e46e6b8c263b1c62c54ff4aa89"
+    },
+    {
+      "path": "assets/sprites/bosses/boss_3_idle.png",
+      "family": "bosses",
+      "size": [
+        192,
+        32
+      ],
+      "frames": 6,
+      "frame_size": [
+        32,
+        32
+      ],
+      "colors": 12,
+      "alpha": "binary",
+      "source": "tools/generate_bosses.py",
+      "rights": "project-authored Pillow art",
+      "sha256": "fbb66f91844ee38de0663d9d876913a1f44bbba55f60ee5fb11ebb33cfc23847"
+    },
+    {
+      "path": "assets/sprites/bosses/boss_4.png",
+      "family": "bosses",
+      "size": [
+        32,
+        32
+      ],
+      "frames": 1,
+      "frame_size": [
+        32,
+        32
+      ],
+      "colors": 14,
+      "alpha": "binary",
+      "source": "tools/generate_bosses.py",
+      "rights": "project-authored Pillow art",
+      "sha256": "0ce5c49a0870519430544ed07d1cd2e8e84533fab7f262c060b028a67ef1ddaa"
+    },
+    {
+      "path": "assets/sprites/bosses/boss_4_idle.png",
+      "family": "bosses",
+      "size": [
+        192,
+        32
+      ],
+      "frames": 6,
+      "frame_size": [
+        32,
+        32
+      ],
+      "colors": 15,
+      "alpha": "binary",
+      "source": "tools/generate_bosses.py",
+      "rights": "project-authored Pillow art",
+      "sha256": "a37eb3335e5c5060af7e6b14b7d921255c7b310c2f5a123d3bbd5fa435525f33"
+    },
+    {
+      "path": "assets/sprites/bosses/boss_5.png",
+      "family": "bosses",
+      "size": [
+        32,
+        32
+      ],
+      "frames": 1,
+      "frame_size": [
+        32,
+        32
+      ],
+      "colors": 15,
+      "alpha": "binary",
+      "source": "tools/generate_bosses.py",
+      "rights": "project-authored Pillow art",
+      "sha256": "49748a7c26bab8d1d270332c5851d877e6a9187bed7fe59bc3099b89e650bb2d"
+    },
+    {
+      "path": "assets/sprites/bosses/boss_5_idle.png",
+      "family": "bosses",
+      "size": [
+        192,
+        32
+      ],
+      "frames": 6,
+      "frame_size": [
+        32,
+        32
+      ],
+      "colors": 15,
+      "alpha": "binary",
+      "source": "tools/generate_bosses.py",
+      "rights": "project-authored Pillow art",
+      "sha256": "0496675526b044b13cd014fadc20db79f6acb2be42b6a6480c0b5db438a0ed63"
+    },
+    {
+      "path": "assets/sprites/bosses/boss_6.png",
+      "family": "bosses",
+      "size": [
+        32,
+        32
+      ],
+      "frames": 1,
+      "frame_size": [
+        32,
+        32
+      ],
+      "colors": 14,
+      "alpha": "binary",
+      "source": "tools/generate_bosses.py",
+      "rights": "project-authored Pillow art",
+      "sha256": "0e07c3781ea1c4c26f5d14c1497d4f53f17a9e34e60097cacfc9d9e23804d5e6"
+    },
+    {
+      "path": "assets/sprites/bosses/boss_6_idle.png",
+      "family": "bosses",
+      "size": [
+        192,
+        32
+      ],
+      "frames": 6,
+      "frame_size": [
+        32,
+        32
+      ],
+      "colors": 14,
+      "alpha": "binary",
+      "source": "tools/generate_bosses.py",
+      "rights": "project-authored Pillow art",
+      "sha256": "11c4ab2efee27b6b2509908f4def0b8568a8141862d78ac833b2410add860983"
+    },
+    {
       "path": "assets/sprites/goblins/goblin-128.png",
       "family": "goblins",
       "size": [
@@ -1166,6 +1400,24 @@
       "sha256": "c7a65cf97f72761c27b49b7df858f14b6b6905d7c109fe8cd4ea80d5d7063d54"
     },
     {
+      "path": "assets/sprites/items/item-bomb.png",
+      "family": "items",
+      "size": [
+        32,
+        32
+      ],
+      "frames": 1,
+      "frame_size": [
+        32,
+        32
+      ],
+      "colors": 12,
+      "alpha": "binary",
+      "source": "tools/generate_items.py",
+      "rights": "project-authored Pillow art",
+      "sha256": "b393e0c5949bbee3a9fd27ffab3b0a308c08db15b6cd7b1b8e09c39e7ec7a8e7"
+    },
+    {
       "path": "assets/sprites/items/item-fire-scroll.png",
       "family": "items",
       "size": [
@@ -1274,22 +1526,94 @@
       "sha256": "4da85ab4aeede15715057160bdbd31b33bf0c20e3149aa94589e739be45c52c1"
     },
     {
-      "path": "assets/sprites/items/item-torch.png",
-      "family": "items",
+      "path": "assets/sprites/ui/ability_block.png",
+      "family": "ui",
       "size": [
-        32,
-        32
+        16,
+        16
       ],
       "frames": 1,
       "frame_size": [
-        32,
-        32
+        16,
+        16
       ],
-      "colors": 7,
+      "colors": 6,
       "alpha": "binary",
-      "source": "tools/generate_items.py",
+      "source": "tools/generate_pixel_art.py",
       "rights": "project-authored Pillow art",
-      "sha256": "46263a30f888e0c1dac624ab903c50a31b8c48c193a03758340d4677ce3969e4"
+      "sha256": "18d536b8199783d9921b10f608ab852f17ded749d4ffae427467c7febbbfadb9"
+    },
+    {
+      "path": "assets/sprites/ui/ability_double_horde.png",
+      "family": "ui",
+      "size": [
+        16,
+        16
+      ],
+      "frames": 1,
+      "frame_size": [
+        16,
+        16
+      ],
+      "colors": 5,
+      "alpha": "binary",
+      "source": "tools/generate_pixel_art.py",
+      "rights": "project-authored Pillow art",
+      "sha256": "26b433335d4f620fd8ba12c2276cb66501311e82fffc1b0d084484633e034ca5"
+    },
+    {
+      "path": "assets/sprites/ui/ability_fake_chest.png",
+      "family": "ui",
+      "size": [
+        16,
+        16
+      ],
+      "frames": 1,
+      "frame_size": [
+        16,
+        16
+      ],
+      "colors": 9,
+      "alpha": "binary",
+      "source": "tools/generate_pixel_art.py",
+      "rights": "project-authored Pillow art",
+      "sha256": "c1e3c3999fb2fc56e62668f9741d7edb6219afd514c74ee661fc3a6ba0881461"
+    },
+    {
+      "path": "assets/sprites/ui/ability_poison.png",
+      "family": "ui",
+      "size": [
+        16,
+        16
+      ],
+      "frames": 1,
+      "frame_size": [
+        16,
+        16
+      ],
+      "colors": 6,
+      "alpha": "binary",
+      "source": "tools/generate_pixel_art.py",
+      "rights": "project-authored Pillow art",
+      "sha256": "40ba51ed154e0348941d21a037eae71e467b2ad56bc68ae5800b72b54b2b6f1e"
+    },
+    {
+      "path": "assets/sprites/ui/ability_summon.png",
+      "family": "ui",
+      "size": [
+        16,
+        16
+      ],
+      "frames": 1,
+      "frame_size": [
+        16,
+        16
+      ],
+      "colors": 6,
+      "alpha": "binary",
+      "source": "tools/generate_pixel_art.py",
+      "rights": "project-authored Pillow art",
+      "sha256": "61be065409143be4b4e93967694d16902276e7ceae67c94c171d6f75c0f738b0"
     },
     {
       "path": "assets/sprites/ui/bar_empty.png",
@@ -1346,6 +1670,24 @@
       "sha256": "30660b58d1157810514b4829782b09cf1818369a9fc17b3add13af6e40737a34"
     },
     {
+      "path": "assets/sprites/ui/bomb.png",
+      "family": "ui",
+      "size": [
+        16,
+        16
+      ],
+      "frames": 1,
+      "frame_size": [
+        16,
+        16
+      ],
+      "colors": 8,
+      "alpha": "binary",
+      "source": "tools/generate_pixel_art.py",
+      "rights": "project-authored Pillow art",
+      "sha256": "1063dbd6a4847232adbd8ff28cb7f080e11731ce1985197d8353a98984c8e9de"
+    },
+    {
       "path": "assets/sprites/ui/book.png",
       "family": "ui",
       "size": [
@@ -1362,6 +1704,24 @@
       "source": "tools/generate_pixel_art.py",
       "rights": "project-authored Pillow art",
       "sha256": "f22ccb69e953aebef547f366bc6d042387eca56bfa62d4510eecb9daf36d0653"
+    },
+    {
+      "path": "assets/sprites/ui/boss.png",
+      "family": "ui",
+      "size": [
+        16,
+        16
+      ],
+      "frames": 1,
+      "frame_size": [
+        16,
+        16
+      ],
+      "colors": 4,
+      "alpha": "binary",
+      "source": "tools/generate_pixel_art.py",
+      "rights": "project-authored Pillow art",
+      "sha256": "5150270b0dea5beb37642cf7a41263dd1f52a418cf61cc3a1ea1fbd2de7550af"
     },
     {
       "path": "assets/sprites/ui/button.png",
@@ -1470,6 +1830,60 @@
       "source": "tools/generate_pixel_art.py",
       "rights": "project-authored Pillow art",
       "sha256": "e19f2e7ce513c9c1aad57effb463843a2ae870143f46a7c17cc2cabce6d80c05"
+    },
+    {
+      "path": "assets/sprites/ui/chest_fake.png",
+      "family": "ui",
+      "size": [
+        16,
+        16
+      ],
+      "frames": 1,
+      "frame_size": [
+        16,
+        16
+      ],
+      "colors": 7,
+      "alpha": "binary",
+      "source": "tools/generate_pixel_art.py",
+      "rights": "project-authored Pillow art",
+      "sha256": "d3de43c8780069cd715fcbc221861caaf5dabb9affbfde12feea04ad3542cec1"
+    },
+    {
+      "path": "assets/sprites/ui/chest_fake_blink.png",
+      "family": "ui",
+      "size": [
+        16,
+        16
+      ],
+      "frames": 1,
+      "frame_size": [
+        16,
+        16
+      ],
+      "colors": 6,
+      "alpha": "binary",
+      "source": "tools/generate_pixel_art.py",
+      "rights": "project-authored Pillow art",
+      "sha256": "08c619fe3c03bcbb22993c3c01b4b4110edf5dab01c49aaa86d988fe93ab537a"
+    },
+    {
+      "path": "assets/sprites/ui/chest_mimic.png",
+      "family": "ui",
+      "size": [
+        16,
+        16
+      ],
+      "frames": 1,
+      "frame_size": [
+        16,
+        16
+      ],
+      "colors": 9,
+      "alpha": "binary",
+      "source": "tools/generate_pixel_art.py",
+      "rights": "project-authored Pillow art",
+      "sha256": "c1e3c3999fb2fc56e62668f9741d7edb6219afd514c74ee661fc3a6ba0881461"
     },
     {
       "path": "assets/sprites/ui/clock.png",
@@ -1650,6 +2064,24 @@
       "source": "tools/generate_pixel_art.py",
       "rights": "project-authored Pillow art",
       "sha256": "405717ecfd04893c8656fabda3d44bb7426bbc808ecbb93a13afe98598101d56"
+    },
+    {
+      "path": "assets/sprites/ui/lock.png",
+      "family": "ui",
+      "size": [
+        16,
+        16
+      ],
+      "frames": 1,
+      "frame_size": [
+        16,
+        16
+      ],
+      "colors": 5,
+      "alpha": "binary",
+      "source": "tools/generate_pixel_art.py",
+      "rights": "project-authored Pillow art",
+      "sha256": "1d37d3e0bd43165a515359292858c99e03a7d34b7ed167a3d5a17b0a0ce33fa0"
     },
     {
       "path": "assets/sprites/ui/menu.png",
@@ -1994,6 +2426,24 @@
       "sha256": "75d1183a97797c0cc6f5423be1217d29ca29c9a449c0bb6f4397a6b3fd421e29"
     },
     {
+      "path": "assets/sprites/ui/star_empty.png",
+      "family": "ui",
+      "size": [
+        16,
+        16
+      ],
+      "frames": 1,
+      "frame_size": [
+        16,
+        16
+      ],
+      "colors": 3,
+      "alpha": "binary",
+      "source": "tools/generate_pixel_art.py",
+      "rights": "project-authored Pillow art",
+      "sha256": "3f162a1801f3805ce2c883ac54801a81cbd305b44aae046ada3ddfec943ccd1b"
+    },
+    {
       "path": "assets/sprites/ui/stone_floor.png",
       "family": "ui",
       "size": [
@@ -2066,6 +2516,42 @@
       "sha256": "32aaccacd455e0108b724a34c5e90943d14108aaf3599fca29b52d8680e3377d"
     },
     {
+      "path": "assets/sprites/ui/tile_blocked.png",
+      "family": "ui",
+      "size": [
+        16,
+        16
+      ],
+      "frames": 1,
+      "frame_size": [
+        16,
+        16
+      ],
+      "colors": 6,
+      "alpha": "binary",
+      "source": "tools/generate_pixel_art.py",
+      "rights": "project-authored Pillow art",
+      "sha256": "a2895589485bda797907f4d865e5d45335774e56f288265dfed761daaf1a4301"
+    },
+    {
+      "path": "assets/sprites/ui/tile_boss.png",
+      "family": "ui",
+      "size": [
+        16,
+        16
+      ],
+      "frames": 1,
+      "frame_size": [
+        16,
+        16
+      ],
+      "colors": 6,
+      "alpha": "binary",
+      "source": "tools/generate_pixel_art.py",
+      "rights": "project-authored Pillow art",
+      "sha256": "fe4561e77b1e8079c9ffa2a5d43e0132e20c0bf3fc1164640e3a0739b1eb1d5c"
+    },
+    {
       "path": "assets/sprites/ui/tile_chest.png",
       "family": "ui",
       "size": [
@@ -2118,6 +2604,24 @@
       "source": "tools/generate_pixel_art.py",
       "rights": "project-authored Pillow art",
       "sha256": "5d1a16d4061f08a3fcce1a4664aa82381d300d732abd54e65cddc22349e7324a"
+    },
+    {
+      "path": "assets/sprites/ui/toxic.png",
+      "family": "ui",
+      "size": [
+        16,
+        16
+      ],
+      "frames": 1,
+      "frame_size": [
+        16,
+        16
+      ],
+      "colors": 6,
+      "alpha": "binary",
+      "source": "tools/generate_pixel_art.py",
+      "rights": "project-authored Pillow art",
+      "sha256": "40ba51ed154e0348941d21a037eae71e467b2ad56bc68ae5800b72b54b2b6f1e"
     },
     {
       "path": "assets/sprites/ui/trophy.png",

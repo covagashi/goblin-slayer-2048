@@ -28,11 +28,12 @@ Todo lo que no aparece aquí sigue como en [reglas.md](reglas.md).
 | Cofre | Se abre tocándolo o empujándole un goblin | **Solo empujándole un goblin.** Sigue durando 3 movimientos |
 | Vida de los goblins | Solo con la Antorcha (barra, sin número) | **Siempre visible** en la ficha. La Antorcha desaparece |
 | Aviso de horda | Cuenta atrás y brillo rojo a 3 movimientos | Cuenta atrás **con el daño previsto** ("3 movimientos · −5 HP", con tope y escudo aplicados). En el golpe, una línea de cada goblin a tu barra de vida con su daño |
-| Tope de daño de la horda | 8 fijo | **Por capítulo**: 3, 4, 5, 6, 7 y 8. En Infinito sube con el número de golpe |
+| Tope de daño de la horda | 8 fijo | **Por capítulo**: 3, 4, 5, 5, 7 y 8. En Infinito sube con el número de golpe |
 | Niveles | +1/+2/+3 por crear un 8/16/32, y +1 cada 10 muertes | **Solo +1 cada 10 muertes.** En capítulos, la tabla de spawns la fija el capítulo |
 | Tope `vida − 1` de la fusión | Desde el rango 8 | **Desde el rango 32.** Con daño extra, 4+4 y 8+8 pueden matar |
 | Tienda | Aparece al cruzar un nivel múltiplo de 5. Las ofertas cambian cada vez que la abres | **2–3 tiendas por capítulo**, colocadas por diseño. Ofertas **fijas al aparecer**, con **1 Poción como mucho** |
 | Bomba (nueva) | — | Ocupa el hueco de la Antorcha. Un uso: eliges casilla, 3 de daño a ese goblin y 1 a los adyacentes |
+| Veneno y Pergamino de fuego | Siempre activos tras comprarlos | **Se encienden y apagan** tocando su icono (gratis, sin gastar movimiento). Hueco propio en la tienda |
 | Mejoras permanentes de stats | 7 mejoras compradas con XP | **Eliminadas**, Piel gruesa incluida |
 
 ## Historia: seis capítulos
@@ -41,12 +42,12 @@ Cada capítulo es una partida independiente: vida llena, tablero preparado, un o
 
 | Cap. | Enseña | Objetivo antes del jefe | Jefe (vida) | Habilidad cada N movimientos | Tope horda |
 |---|---|---|---|---|---|
-| 1 | Fusionar, matar, horda (tutorial) | Mata 10 goblins | Jefe Mocoso (12) | Ninguna | 3 |
-| 2 | Cofres, oro y tienda | Abre 2 cofres y compra 1 vez | Tesorero (18) | Esconde un cofre falso (−HP si lo empujas) | 4 |
-| 3 | Goblins grandes | Crea un 32 | Chamán (24) | Invoca 2 goblins de rango 4 | 5 |
-| 4 | Veneno o casillas bloqueadas | Sobrevive a 4 hordas | Envenenador (30) | Envenena una ficha adyacente | 6 |
-| 5 | Presión de la horda | Mata 30 goblins | Señor de la guerra (36) | La siguiente horda pega ×2 | 7 |
-| 6 | Todo junto | Crea un 128 | Rey Goblin (50) | Bloquea una casilla 3 movimientos | 8 |
+| 1 | Fusionar, matar, horda (tutorial) | Mata 45 goblins | Jefe Mocoso (12) | Ninguna | 3 |
+| 2 | Cofres, oro y tienda | Abre 7 cofres y compra 1 vez | Tesorero (15) | Esconde un cofre falso cada 8 (−3 HP si lo empujas) | 4 |
+| 3 | Goblins grandes | Crea un 32 | Chamán (33) | Invoca 2 goblins de rango 4 cada 9 | 5 |
+| 4 | Veneno o casillas bloqueadas | Sobrevive a 4 hordas | Envenenador (24) | Envenena al goblin adyacente con más vida: te pica 1 HP por movimiento mientras viva | 5 |
+| 5 | Presión de la horda | Mata 32 goblins | Señor de la guerra (30) | La siguiente horda pega ×2 (cada 14) | 7 |
+| 6 | Todo junto | Crea un 128 | Rey Goblin (70) | Bloquea una casilla 3 movimientos (cada 6) | 8 |
 
 **Jefe.** Es una ficha que no se fusiona ni se mueve; el resto de fichas choca contra ella. Cada fusión que ocurre en una casilla adyacente le quita el daño de fusión. Cada N movimientos usa su habilidad. Matarlo gana el capítulo.
 
@@ -107,3 +108,9 @@ Objetivos del rework (se ajustan cuando haya capítulos):
 | 2026-12-17 | El cofre solo se abre empujándolo. Abrirlo tocándolo era intencionado (`game.gd:371`), no un bug |
 | 2026-12-17 | Se pueden romper los guardados, con la migración descrita arriba |
 | 2026-12-17 | Todas las reglas de la tabla «Reglas que cambian» (preguntas 10–30 de la entrevista) |
+| 2026-12-17 | Sprint 03: objetivos ajustados con el bot para que cada capítulo dure más de 100 movimientos antes del jefe: capítulo 1 mata 45 (antes 10), capítulo 2 abre 5 cofres (antes 2), capítulo 4 sobrevive a 5 hordas (antes 4). Los demás datos de capítulo están en `data/chapters/` |
+| 2026-12-17 | Sprint 04: vidas de jefe ajustadas con el bot (Chamán 31, Envenenador 24, Señor de la guerra 30, Rey 58), capítulo 4 vuelve a 4 hordas. El jefe no cuenta para la horda ni da recompensas; fuego y veneno del jugador no le afectan. El veneno del Envenenador te pica 1 HP por movimiento. Arte de los jefes en `docs/arte/jefes.md` |
+| 2026-12-17 | Sprint 06: los umbrales de estrellas son de estrellas totales ganadas (no se gastan). La tienda guarda siempre un hueco para la Poción y otro para la Espada (si no la tienes), para que abrir objetos no diluya las ofertas básicas. Infinito queda abierto para cualquier perfil antiguo con progreso. La XP desaparece del todo |
+| 2026-12-17 | Sprint 07: Infinito escala tope e intervalo de horda por número de golpe (`data/endless.json`), sin bonus de vida por nivel. 8 hitos dan 16 estrellas y 5 pieles (tinte solo de la piel verde) |
+| 2026-12-17 | Sprint 08 (decisión del principal durante la noche, pendiente de que el autor la confirme): Veneno y Pergamino de fuego se encienden y apagan tocando su icono, gratis y sin gastar movimiento, y tienen un hueco aparte en la tienda. Motivo: siempre activos son una trampa en los capítulos de fusionar (capítulo 3: del 70% al 0%) y rompían el pilar 4. Ver `docs/balance-veneno-fuego.md` |
+| 2026-12-17 | Sprint 08: el principal ajusta los datos con el bot. Capítulo 2: 7 cofres y Tesorero de 15. Capítulo 3: Chamán de 33. Capítulo 5: mata 32. Capítulo 6: Rey de 70. Hay movimientos de estrella por capítulo (`star_moves`). El interruptor de Veneno y Pergamino está implementado, la tienda puede tener una cuarta oferta (un objeto de efecto) y la partida pasa a v9 (la v7 y la v8 cargan con lo comprado encendido). Capítulo 4: tope de horda 5 (antes 6) y más goblins de 4 y 8, para que la estrella de vida discrimine (3★ del 1% al 19% de las victorias del bot) |

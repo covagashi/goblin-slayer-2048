@@ -1,0 +1,23 @@
+{
+  "chest_chance": 0.05,
+  "shop_first": 30,
+  "shop_every": 36,
+  "horde": [
+    {"from_hit": 1, "cap": 3, "interval": 34},
+    {"from_hit": 3, "cap": 4, "interval": 34},
+    {"from_hit": 5, "cap": 5, "interval": 32},
+    {"from_hit": 8, "cap": 6, "interval": 32},
+    {"from_hit": 11, "cap": 7, "interval": 30},
+    {"from_hit": 15, "cap": 8, "interval": 30},
+    {"from_hit": 20, "cap": 9, "interval": 28},
+    {"from_hit": 26, "cap": 10, "interval": 26},
+    {"from_hit": 33, "cap": 11, "interval": 24},
+    {"from_hit": 41, "cap": 12, "interval": 22}
+  ],
+  "spawns": [
+    {"from_hit": 1, "weights": {"2": 88, "4": 12}},
+    {"from_hit": 8, "weights": {"2": 80, "4": 15, "8": 5}},
+    {"from_hit": 15, "weights": {"2": 70, "4": 22, "8": 6, "16": 2}},
+    {"from_hit": 25, "weights": {"2": 50, "4": 30, "8": 15, "16": 5}}
+  ]
+}
