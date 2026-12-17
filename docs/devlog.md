@@ -2,6 +2,28 @@
 
 Entradas de la más reciente a la más antigua. Cada sesión añade una arriba.
 
+## 2026-12-17 — Primera prueba del autor en iPhone SE
+
+**Hecho**
+- Versión de desarrollo instalada por cable (`--export-debug iOS` + `xcrun devicectl device install app`).
+- Splash: `boot_splash/show_image=false`, ya no sale el logo de Godot.
+- Log de la partida (`implementador`): mínimo 100 px (4 líneas) y se queda el alto que sobra. El tablero sigue a todo el ancho; solo se encoge si la pantalla es tan baja que no cabe el log.
+- Música: no era un fallo. El iPhone estaba en silencio y la categoría Ambient de iOS lo respeta. Se deja así.
+- Capturas de tienda: de 7 a 4 escenas, elegidas por `director-arte`. Orden: 01-merge, 02-boss, 03-horde, 05-chapters. Se retiran la 04 (tienda), la 06 (Infinito) y la 07 (dorados).
+  - Decoración ajustada al log alto (`sistemas`).
+  - El QA es determinista: oro fijo a 57 y tajo del jefe esperado.
+  - Copia final en `store/screenshots/` (App Store, Play y hojas de contacto).
+  - `store_raw`: 354 comprobaciones, 0 fallos.
+
+**Verificado**
+- Tests: 702 sin fallos.
+- e2e: 43 escenarios sin fallos (21165 comprobaciones).
+- Capturas de juego a 600, 699, 852 y 932 de alto.
+
+**Queda**
+- El autor sigue probando los 6 capítulos.
+- Subir el IPA 1.1 (2) a TestFlight.
+
 ## 2026-12-17 — Sprints 08 (cierre) y 09, capturas de tienda: terminados a falta de subida
 
 **Hecho**

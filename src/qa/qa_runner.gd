@@ -2325,20 +2325,19 @@ func _mount_store_viewport(pixels: Vector2i, layout: Vector2) -> void:
 # Store raw material (sprint 09). The compositor (tools/store_shots.py) turns it into the store images.
 # `godot -- qa=store_raw` renders, per language and scene, exports/store/raw/<locale>/<NN-id>/:
 #   phone.png (1032x2237 over a 393x852 layout), tablet.png (1560x2080 over 639x852), the crops of the 5x pass
-#   (hero.png, callout.png, skin_<id>.png) and rects.json (the layout rects of every prop, per pass).
+#   (hero.png, callout.png) and rects.json (the layout rects of every prop, per pass).
 # Debug: `raw_locale=en` and `raw_scene=03` limit the run. The spec is docs/arte/capturas-tienda.md.
 # ---------------------------------------------------------------------------
 
 const _RAW_DIR := "res://exports/store/raw"
 const _RAW_LOCALES: Array[StringName] = [&"en", &"es", &"pt_BR", &"fr", &"de", &"it"]
-const _RAW_SCENES: Array[String] = ["01-merge", "02-boss", "03-horde", "04-shop", "05-chapters", "06-endless", "07-golden"]
+const _RAW_SCENES: Array[String] = ["01-merge", "02-boss", "03-horde", "05-chapters"]
 const _RAW_PASSES: Array[Dictionary] = [
 	{"id": "phone", "pixels": Vector2i(1032, 2237), "layout": Vector2(393, 852)},
 	{"id": "tablet", "pixels": Vector2i(1560, 2080), "layout": Vector2(639, 852)},
 	{"id": "x5", "pixels": Vector2i(1965, 4260), "layout": Vector2(393, 852)},
 ]
 const _RAW_SCALE := 5.0   # the 5x pass: pixels per layout unit
-const _RAW_SKINS: Array[StringName] = [&"frost", &"violet", &"royal"]
 const _RAW_MILESTONES: Array[String] = ["rank_128", "kill_300", "hordes_20", "rank_256"]
 
 
@@ -2401,10 +2400,7 @@ func _raw_scene(scene: String, pass_id: String, dir: String, out: Dictionary) ->
 		"01-merge": await _raw_01(pass_id, dir, out)
 		"02-boss": await _raw_02(pass_id, dir, out)
 		"03-horde": await _raw_03(pass_id, dir, out)
-		"04-shop": await _raw_04(pass_id, dir, out)
 		"05-chapters": await _raw_05(pass_id, dir, out)
-		"06-endless": await _raw_06(pass_id, dir, out)
-		"07-golden": await _raw_07(pass_id, dir, out)
 
 
 ## What the viewport shows now, as RGB8 (the store rejects PNGs that carry alpha).
@@ -2448,7 +2444,7 @@ func _raw_board_rect(g: GameScene, out: Dictionary) -> void:
 	var log: Rect2 = g._hud.log_rect()
 	out["board"] = _raw_rect(board)
 	out["log"] = _raw_rect(log)
-	_check(absf(log.end.y - (board.end.y + 71.0)) <= 1.0, "store_raw: the log ends 71 below the board (%.1f)" % (log.end.y - board.end.y))
+	_check(absf(log.position.y - (board.end.y + 7.0)) <= 1.0 and log.size.y >= 100.0, "store_raw: the log starts 7 below the board and is 100+ tall (%.1f, %.1f)" % [log.position.y - board.end.y, log.size.y])
 
 
 ## A chapter run with the numbers every scene sets; the spawns are off so the board stays as drawn.
@@ -2456,19 +2452,6 @@ func _raw_chapter(n: int, hp: int, gold: int, score: int, kills: int) -> GameSce
 	var g := await _start_chapter(n)
 	if g == null:
 		_check(false, "store_raw: chapter %d boots" % n)
-		return null
-	g._engine.spawn_enabled = false
-	g._rs.player_hp = hp
-	g._rs.gold = gold
-	g._rs.score = score
-	g._rs.kills = kills
-	return g
-
-
-func _raw_endless(hp: int, gold: int, score: int, kills: int) -> GameScene:
-	var g := await _start(&"endless")
-	if g == null:
-		_check(false, "store_raw: endless boots")
 		return null
 	g._engine.spawn_enabled = false
 	g._rs.player_hp = hp
@@ -2508,10 +2491,29 @@ func _raw_refresh(g: GameScene) -> void:
 	g._hud.refresh()
 
 
+## Seeds the engine's rng so the swipes that follow draw no random extras (the 15% gold drop, the cosmetic variants):
+## the raw material is the same in every run. A seed is calm when its first 16 draws are all above both chances.
+func _raw_calm_rng(g: GameScene) -> void:
+	var chance := maxf(GameConfig.POWERUP_DROP_CHANCE, GameConfig.VARIANT_SPAWN_CHANCE)
+	var probe := RandomNumberGenerator.new()
+	for s in range(1, 5000):
+		probe.seed = s
+		var calm := true
+		for i in 16:
+			if probe.randf() <= chance:
+				calm = false
+				break
+		if calm:
+			g._engine.rng.seed = s
+			return
+	_check(false, "store_raw: no calm rng seed found")
+
+
 func _raw_01(pass_id: String, dir: String, out: Dictionary) -> void:
 	var g := await _raw_chapter(1, 17, 48, 212, 31)
 	if g == null: return
 	g._rs.kill_streak = 1
+	_raw_calm_rng(g)
 	_raw_board(g, [[2, 2, 4, 8], [2, 2, 16, 0], [8, 4, 32, 0], [64, 0, 4, 2]])
 	# 9 moves to the horde once the swipe is played.
 	g._rs.moves_count = g._rs.moves_per_attack() - 9 - 1
@@ -2526,6 +2528,7 @@ func _raw_01(pass_id: String, dir: String, out: Dictionary) -> void:
 	await _wait(0.18)
 	_raw_board_rect(g, out)   # the massacre banner has pushed the board down by now
 	_check(g._rs.kills == 33, "store_raw 01: two kills (%d)" % g._rs.kills)
+	_check(g._rs.gold == 57, "store_raw 01: 57 gold, no random drop (%d)" % g._rs.gold)
 	_check(g._rs.kill_streak == 2, "store_raw 01: streak 2 (%d)" % g._rs.kill_streak)
 	_check(g._rs.moves_until_horde() == 9, "store_raw 01: horde in 9 (%d)" % g._rs.moves_until_horde())
 	_check(g._hud._streak_banner.visible, "store_raw 01: the massacre banner is up")
@@ -2561,9 +2564,38 @@ func _raw_02(pass_id: String, dir: String, out: Dictionary) -> void:
 		var img := await _raw_grab()
 		_raw_prop(img, boss_rect, "hero", dir, out)
 		return
-	await _wait(0.2)
+	# The shot has to catch the hit: the slash and the "-2" over the boss. Wait for both (the timing moves with the
+	# frame rate and the language), grab at once, and check they were still there.
+	var caught := await _raw_wait_boss_hit(g, boss_rect)
 	_raw_board_rect(g, out)
 	await _raw_screen(pass_id, dir)
+	_check(caught and _raw_boss_hit_up(g, boss_rect), "store_raw 02: the slash and the -2 are on the boss in %s (%s)" % [String(SaveManager.language), pass_id])
+
+
+## The slash sprite and the "-2" popup sit on the boss tile: they are children of the board's fx layer.
+func _raw_boss_hit_up(g: GameScene, boss_rect: Rect2) -> bool:
+	var slash := false
+	var popup := false
+	var zone := boss_rect.grow(boss_rect.size.x * 0.3)
+	for n in g._board._fx_layer.get_children():
+		if not (n is Control) or not n.is_inside_tree():
+			continue
+		var c := n as Control
+		if c is TextureRect and Rect2(c.global_position, c.size).get_center().distance_to(boss_rect.get_center()) < boss_rect.size.x * 0.4:
+			slash = true
+		elif c is Label and (c as Label).text == "-2" and c.modulate.a > 0.6 and zone.has_point(c.global_position + c.size / 2.0):
+			popup = true
+	return slash and popup
+
+
+func _raw_wait_boss_hit(g: GameScene, boss_rect: Rect2, timeout := 2.0) -> bool:
+	var t := 0.0
+	while t < timeout:
+		if _raw_boss_hit_up(g, boss_rect):
+			return true
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	return false
 
 
 func _raw_03(pass_id: String, dir: String, out: Dictionary) -> void:
@@ -2586,29 +2618,12 @@ func _raw_03(pass_id: String, dir: String, out: Dictionary) -> void:
 	var row: Rect2 = g._hud.zone_rect(&"horde").grow_individual(4, 2, 4, 2)
 	_raw_board_rect(g, out)
 	out["callout"] = _raw_rect(row)
+	out["horde_damage"] = int(forecast.damage)   # the compositor repeats the heart and its number below the board
 	if pass_id == "x5":
 		var img := await _raw_grab()
 		_raw_prop(img, row, "callout", dir, out)
 		return
 	await _raw_screen(pass_id, dir)
-
-
-func _raw_04(pass_id: String, dir: String, out: Dictionary) -> void:
-	var g := await _raw_chapter(2, 18, 320, 0, 0)
-	if g == null: return
-	_raw_board(g, [
-		[4, 8, 0, 2],
-		[_special(BoardTile.Kind.CHEST, 1, 0), 16, 2, 0],
-		[0, 4, 0, 8],
-		[2, 0, 32, 4]])
-	_raw_refresh(g)
-	var shop := ShopPanel.new()
-	shop.open(g._rs, g._unlocked, g, [&"healthPotion", &"shield", &"bomb", &"poison"])
-	await _wait(0.5)
-	_check(shop.is_inside_tree(), "store_raw 04: the shop is open")
-	_raw_board_rect(g, out)
-	if pass_id != "x5":
-		await _raw_screen(pass_id, dir)
 
 
 func _raw_05(pass_id: String, dir: String, _out: Dictionary) -> void:
@@ -2636,89 +2651,6 @@ func _raw_has_label(root: Node, text: String) -> bool:
 		if _raw_has_label(child, text):
 			return true
 	return false
-
-
-func _raw_06(pass_id: String, dir: String, out: Dictionary) -> void:
-	var g := await _raw_endless(12, 640, 18450, 214)
-	if g == null: return
-	for id in [&"sword", &"shield", &"bomb"]:
-		g._rs.apply_item(id)
-	g._rs.horde_hits = 23
-	g._rs.moves_count = 300
-	# 5 moves to the horde, with the interval of the hit that comes next.
-	g._rs.horde_last_move = g._rs.moves_count + 5 - g._rs.moves_per_attack()
-	_raw_board(g, [
-		[256, 128, 64, 32],
-		[8, 16, 64, 4],
-		[2, 0, 8, 2],
-		[4, 2, 0, 16]], {"0,1": 33, "1,2": 12})
-	_raw_refresh(g)
-	await _wait(0.6)
-	_check(g._rs.moves_until_horde() == 5, "store_raw 06: horde in 5 (%d)" % g._rs.moves_until_horde())
-	var tile: Rect2 = g._board.cell_rect_global(0, 0)
-	_raw_board_rect(g, out)
-	out["hero"] = _raw_rect(tile)
-	if pass_id == "x5":
-		var img := await _raw_grab()
-		_raw_prop(img, tile, "hero", dir, out)
-		return
-	await _raw_screen(pass_id, dir)
-
-
-func _raw_07(pass_id: String, dir: String, out: Dictionary) -> void:
-	_check(SaveManager.select_skin(&"ember"), "store_raw 07: the ember skin is open")
-	var g := await _raw_endless(16, 1180, 9120, 139)
-	if g == null:
-		SaveManager.selected_skin = GoblinSkins.DEFAULT
-		return
-	g._rs.horde_hits = 14
-	g._rs.moves_count = 200
-	g._rs.horde_last_move = g._rs.moves_count + 9 - g._rs.moves_per_attack()
-	var gold_tile := _goblin(8, 3, 0, true)
-	_raw_board(g, [
-		[64, 32, 16, 8],
-		[8, 4, 2, 0],
-		[0, 16, 0, 4],
-		[gold_tile, 0, 2, 0]])
-	_raw_refresh(g)
-	await _wait(0.6)
-	var tile: Rect2 = g._board.cell_rect_global(3, 0)
-	_raw_board_rect(g, out)
-	out["hero"] = _raw_rect(tile)
-	if pass_id == "x5":
-		var img := await _raw_grab()
-		_raw_prop(img, tile, "hero", dir, out)
-		await _raw_skin_props(dir)
-	else:
-		await _raw_screen(pass_id, dir)
-	# Put the skin back: the next scenes and the player's own save see the classic one.
-	SaveManager.selected_skin = GoblinSkins.DEFAULT
-
-
-## goblin-2 with the palette swap of each skin, 32x32 on a transparent background.
-func _raw_skin_props(dir: String) -> void:
-	var texture := load("res://assets/sprites/goblins/goblin-2.png") as Texture2D
-	for id in _RAW_SKINS:
-		var vp := SubViewport.new()
-		vp.size = Vector2i(32, 32)
-		vp.transparent_bg = true
-		vp.disable_3d = true
-		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-		var rect := TextureRect.new()
-		rect.texture = texture
-		rect.size = Vector2(32, 32)
-		rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		rect.stretch_mode = TextureRect.STRETCH_SCALE
-		rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		rect.material = Fx.skin_material(id)
-		vp.add_child(rect)
-		get_tree().root.add_child(vp)
-		await get_tree().process_frame
-		await RenderingServer.frame_post_draw
-		var img := vp.get_texture().get_image()
-		vp.queue_free()
-		_check(img.get_size() == Vector2i(32, 32) and rect.material != null, "store_raw 07: skin_%s" % id)
-		_raw_save(img, dir.path_join("skin_%s.png" % id), Vector2i(32, 32))
 
 
 func _locale_capture(locale: StringName, screen: String, capture: bool) -> void:

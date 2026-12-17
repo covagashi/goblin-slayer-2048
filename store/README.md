@@ -31,12 +31,13 @@ tools/dev.sh tiendas            # Godot (raw material) + compositor
 tools/dev.sh tiendas componer   # only the compositor, from the raw material already in exports/store/raw/
 ```
 
-The design lives in `docs/arte/capturas-tienda.md`. 7 shots, one idea each: merge, boss, horde warning, shop, chapters,
-Endless, golden goblins and skins.
+The design lives in `docs/arte/capturas-tienda.md`. 4 shots, one idea each: merge, boss, horde warning and chapters
+(`01-merge`, `02-boss`, `03-horde`, `05-chapters`; shop, Endless and golden goblins were dropped on 2026-12-17 and the
+numbers were not reused).
 
-1. `godot -- qa=store_raw` (scenario `store_raw` of `src/qa/qa_runner.gd`) stages the 7 scenes with the real game and
+1. `godot -- qa=store_raw` (scenario `store_raw` of `src/qa/qa_runner.gd`) stages the 4 scenes with the real game and
    saves `exports/store/raw/<locale>/<NN-id>/`: `phone.png` (1032x2237), `tablet.png` (1560x2080), the crops of a 5x pass
-   (`hero.png`, `callout.png`, `skin_<id>.png`) and `rects.json`. Its checks print `[E2E] FAIL` if a scene does not show
+   (`hero.png`, `callout.png`) and `rects.json`. Its checks print `[E2E] FAIL` if a scene does not show
    what it must (kills, forecast, banner...). To debug: `godot -- qa=store_raw raw_locale=en raw_scene=03`.
 2. `tools/store_shots.py` (PIL + numpy) draws the wall, the pixel phone or tablet frame, the headline and the protagonists
    over each screen. It fails if a headline does not fit, a cell of `store/headlines.csv` is empty, the raw material is
@@ -54,7 +55,7 @@ Output, under the gitignored `exports/store/` (a previous `appstore/`, `play/` a
 | `contact/{iphone-6.9,ipad-13,play-phone}.png` | 1/5 | Not uploaded: one row per language, one column per shot, for review |
 
 `<locale>` is `en-US`, `es-ES`, `pt-BR`, `fr-FR`, `de-DE` or `it-IT`: in App Store Connect each folder goes to its
-language; in Play Console, to the matching translation of the listing. Upload the 7 shots in numeric order.
+language; in Play Console, to the matching translation of the listing. Upload the 4 shots in numeric order.
 
 #### Editing the headlines
 

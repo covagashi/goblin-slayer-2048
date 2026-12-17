@@ -106,16 +106,15 @@ func _ready() -> void:
 	resized.connect(_on_resized)
 
 
-## Full-width square, pinned to the top of its slot so the grid sits on the controls.
+## Square as wide as its slot is tall (full width unless the screen is short), pinned to the top of the slot.
 func _fit_square() -> void:
 	var p := get_parent() as Control
 	if p == null or p.size.x <= 1.0:
 		return
-	var side := p.size.x
-	if absf(p.custom_minimum_size.y - side) > 1.0:
-		p.custom_minimum_size.y = side
+	# The HUD sizes the slot's height: full width, or less on a short screen. Centered when narrower than the slot.
+	var side := minf(p.size.x, maxf(p.custom_minimum_size.y, 1.0))
 	size = Vector2(side, side)
-	position = Vector2.ZERO
+	position = Vector2((p.size.x - side) / 2.0, 0.0)
 	_on_resized()
 
 

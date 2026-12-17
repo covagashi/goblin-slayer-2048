@@ -4,7 +4,7 @@ Especificación del `director-arte` (2026-12-17). Manda sobre las maquetas, que 
 
 **Decisiones de fondo**
 
-- Hay 7 capturas y cada una cuenta una sola idea.
+- Hay 4 capturas y cada una cuenta una sola idea, en este orden: 01-merge, 02-boss, 03-horde y 05-chapters. Las 04-shop, 06-endless y 07-golden se retiraron el 2026-12-17 (decisión del `director-arte`); las carpetas conservan su numeración, no se renombran, y las filas 04, 06 y 07 de `store/headlines.csv` pueden quedarse.
 - Todo vive en el repo: el QA de Godot saca el material en bruto, `tools/store_shots.py` (PIL + numpy) compone las imágenes, y `tools/dev.sh tiendas` hace las dos cosas.
 - El pixel es estricto. Se trabaja con una unidad P = 12 px a 1320 de ancho. No hay desenfoques ni rotaciones y los sprites se escalan por números enteros.
 - Los titulares van en VT323, en mayúsculas.
@@ -16,8 +16,9 @@ Especificación del `director-arte` (2026-12-17). Manda sobre las maquetas, que 
 - Hints silenciados.
 - `SaveManager.chapter_stars = {1:3, 2:3, 3:2, 4:2, 5:1}`, es decir, 11★: todos los objetos y el capítulo 6 abiertos.
 - `milestones_done = {rank_128, kill_300, hordes_20, rank_256}`.
-- Piel `classic`, menos en la 07.
+- Piel `classic`.
 - `spawn_enabled = false`.
+- El rng del motor se siembra con una semilla sin extras (sin caída de oro del 15 % ni variantes), para que las escenas que deslizan salgan iguales en cada pasada.
 - Las coordenadas son (fila, columna), con 0,0 arriba a la izquierda.
 - «hp N» quiere decir que el goblin está herido.
 
@@ -39,12 +40,12 @@ Especificación del `director-arte` (2026-12-17). Manda sobre las maquetas, que 
 - **Captura:**
   - Primero, una pasada @5x antes de deslizar para el `hero` (ficha 0,0).
   - Después, `_on_swipe(&"left")` y captura a +0,18 s: 2 muertes en la columna 0, tajo, trozos rojos, dos «+4» y el cartel «¡MASACRE ×2!».
-- **Checks:** `kills == 33`, `kill_streak == 2` y el cartel visible.
+- **Checks:** `kills == 33`, `gold == 57` (sin caída aleatoria), `kill_streak == 2` y el cartel visible.
 - **Protagonista** (abajo a la izquierda; T es el rect de la ficha):
   - La ficha `hero` con su marco de prop.
   - `vfx/slash.png`, fotograma 2 (x 32–48), a ×24 y centrado en la ficha.
-  - 5 `ui/particle_chunk.png` a ×12 teñidos de `#CC1A1A`. Van en (T.w+24, 60), (T.w+72, 168), (T.w−36, −48), (−24, 96) y (T.w+12, 264).
-  - `ui/coin.png` a ×12 en (T.w+36, −72), con «+4» en VT323 k=8 `#F5C65A`.
+  - 4 `ui/particle_chunk.png` a ×12 teñidos de `#CC1A1A`. Van en (T.w−36, 24), (−12, 120), (T.w−24, 108) y (T.w−12, 228); los dos de la derecha muerden el borde derecho del marco.
+  - `ui/coin.png` a ×12 en (T.w+24, suelo) y «+4» en VT323 k=8 `#F5C65A`, en la misma línea de suelo (H − `bottom`) que la ficha y centrado en vertical con la moneda.
 
 ### 02-boss · Derrota al Rey Goblin
 
@@ -64,10 +65,10 @@ Especificación del `director-arte` (2026-12-17). Manda sobre las maquetas, que 
 
 - **Captura:**
   - `_on_swipe(&"left")`: el 4+4 se funde junto al jefe, que queda en 35/70.
-  - Captura a +0,2 s, con tajo, «-2» y el fantasma de la barra.
+  - La captura espera (hasta 2 s) a que el tajo y el «-2» estén sobre la ficha del jefe y la hace al instante; un check falla si no estaban.
   - Pasada @5x tras 1,0 s para el `hero`: la ficha del jefe con el chip de bloqueo «2».
-- **Checks:** `boss.hp == 35` y previsión «-8».
-- **Protagonista** (abajo a la derecha): la ficha `hero` y «-2» en VT323 k=8 `#EB6650`, en la esquina superior izquierda de la ficha + (24, 12).
+- **Checks:** `boss.hp == 35`, previsión «-8» y el tajo y el «-2» sobre el jefe en el momento de la captura.
+- **Protagonista** (abajo a la derecha): la ficha `hero` y «-2» en VT323 (k=8 en iPhone, 7 en iPad, 5 en Play) `#EB6650`, a 12·s a la izquierda de la ficha y a 38 unidades de layout sobre el borde inferior del log (la franja vacía bajo su 4.ª línea, pegada al jefe).
 
 ### 03-horde · La horda avisa
 
@@ -86,79 +87,25 @@ Especificación del `director-arte` (2026-12-17). Manda sobre las maquetas, que 
 
 - **Captura:** escena estática, a +0,6 s.
   - Prop `callout`: la fila de horda del HUD (calavera, texto, corazón y cifra) unida a su barra de cuenta atrás, recortada del @5x.
-  - Su rect se guarda en `rects.json`.
+  - Su rect se guarda en `rects.json`, junto con `horde_damage` (el daño que anuncia la previsión).
 - **Protagonista:**
   - Ancho `min(W − 24, ancho del móvil + 144)`.
   - Centrado en vertical sobre la propia fila, a la que tapa.
-
-### 04-shop · Cambia oro por bombas
-
-- **Acento:** oro.
-- **Escena:** `_start_chapter(2)`, `gold 320`, `hp 18`.
-- **Tablero:**
-
-  | Fila | Col 0 | Col 1 | Col 2 | Col 3 |
-  |---|---|---|---|---|
-  | 0 | 4 | 8 | – | 2 |
-  | 1 | CHEST | 16 | 2 | – |
-  | 2 | – | 4 | – | 8 |
-  | 3 | 2 | – | 32 | 4 |
-
-- **Captura:** `ShopPanel.new().open(g._rs, g._unlocked, g, [&"healthPotion", &"shield", &"bomb", &"poison"])` y captura a +0,5 s. Sin props.
-- **Protagonista:**
-  - `items/item-bomb.png` a ×12 en x = 24, con el borde inferior en H − 60.
-  - Dos `ui/coin.png` a ×12, en (bomba.w − 30, 150) y (bomba.w + 100, 230), relativas a la bomba.
+  - Abajo a la izquierda, en la línea de suelo: `ui/heart.png` a ×P y «-N» (N = `horde_damage`) en VT323 k=8 `#EB6650`.
 
 ### 05-chapters · 6 capítulos, 6 jefes
 
-- **Acento:** rojo.
+- **Acento:** oro.
 - **Escena:** `_main._show_chapters()`, captura a +0,7 s.
 - **Checks:** los 6 capítulos abiertos y «Estrellas: 11/18».
-- **Protagonista:** un friso de 6 retratos centrado.
+- **Protagonista:** un friso de 6 retratos centrado, en una sola fila plana (sin escalonar).
   - Cada retrato: `ui/tile_boss.png` en 9-slice (bordes de 5) a ×2, con `bosses/boss_N.png` a ×6 dentro. Mide 212×212.
   - Los jefes van del 1 al 6, pegados: 1272 px en total.
-  - Borde inferior en H − 72 los impares y H − 96 los pares.
+  - Borde superior en el hueco entre «Repetir tutorial» (acaba en y 779 del layout) y «Volver al menú» (795–837): y 787 del layout.
 
-### 06-endless · Infinito: bate tu récord
+### Escenas retiradas (2026-12-17)
 
-- **Acento:** oro.
-- **Escena:** `_start(&"endless")`, con `apply_item` de sword, shield y bomb.
-  - `horde_hits 23`, horda a 5.
-  - `score 18450`, `kills 214`, `gold 640`, `hp 12`.
-- **Tablero:**
-
-  | Fila | Col 0 | Col 1 | Col 2 | Col 3 |
-  |---|---|---|---|---|
-  | 0 | 256 | 128 (hp 33) | 64 | 32 |
-  | 1 | 8 | 16 | 64 (hp 12) | 4 |
-  | 2 | 2 | – | 8 | 2 |
-  | 3 | 4 | 2 | – | 16 |
-
-- **Captura:** a +0,6 s. `hero` = la ficha (0,0).
-- **Protagonista** (abajo a la derecha): la ficha `hero` y `ui/trophy.png` a ×12 en x = T.x − 192 + 24, con el borde inferior en H − 72.
-
-### 07-golden · Goblins dorados, pieles nuevas
-
-- **Acento:** oro.
-- **Escena:** `_start(&"endless")` y `select_skin(&"ember")`.
-  - `horde_hits 14`, `score 9120`, `gold 1180`, `hp 16`.
-- **Tablero:**
-
-  | Fila | Col 0 | Col 1 | Col 2 | Col 3 |
-  |---|---|---|---|---|
-  | 0 | 64 | 32 | 16 | 8 |
-  | 1 | 8 | 4 | 2 | – |
-  | 2 | – | 16 | – | 4 |
-  | 3 | 8 dorado | – | 2 | – |
-
-- **Captura:** a +0,6 s. `hero` = la ficha dorada (3,0).
-- **Props de piel:**
-  - `goblin-2.png` a 32×32 con `Fx.skin_material(id)`, renderizado en un SubViewport con `transparent_bg`.
-  - Para `frost`, `violet` y `royal`, con nombre `skin_<id>.png`.
-  - Al terminar se restaura la piel.
-- **Protagonistas:**
-  - **Abajo a la izquierda:** la ficha `hero` y tres `ui/sparkle.png` a ×6, en (T.w − 48, −48), (−12, 96) y (T.w + 12, 24). Ninguno tapa la cara.
-  - **Abajo a la derecha:** 3 retratos (`ui/tile.png` 9-slice ×2 con la piel a ×6, de 212 px), con el borde derecho en W − 36. Borde inferior en H − 72; el del medio, en H − 96.
+04-shop, 06-endless y 07-golden ya no se componen ni se capturan: el QA de Godot y el compositor solo conocen las 4 de arriba. Su guion está en el historial de git.
 
 ## 2. Estilo común
 
@@ -210,7 +157,7 @@ Todas las medidas son a 1320 de ancho. En las demás tallas se escalan por s = P
 ### Unión entre capturas
 
 - El muro continúa de una captura a la siguiente.
-- El titular y el móvil están en el mismo sitio en las 7.
+- El titular y el móvil están en el mismo sitio en las 4.
 - El brillo va centrado en cada una, así que las juntas quedan oscuras.
 - Los protagonistas alternan de lado.
 - Nada cruza una junta.
@@ -278,7 +225,7 @@ keys,en,es,pt_BR,fr,de,it
   - Se borran `_STORE_SHOTS`, `_STORE_NAMES` y `_store_hold`.
   - Se reutiliza `_mount_store_viewport`.
   - `locale_visuals` no se toca.
-- `tools/store_shots.py`: la tabla de las 7 tomas va dentro del propio script.
+- `tools/store_shots.py`: la tabla de las 4 tomas va dentro del propio script.
 - `tools/dev.sh tiendas`:
   - Primero ejecuta `GOBLIN_SHIFT_ISOLATED=1 godot --path . -- qa=store_raw` (con ventana) y después `python3 tools/store_shots.py`.
   - Falla si aparece un `[E2E] FAIL` o si falla alguna validación.
@@ -292,7 +239,7 @@ Por idioma (con el código del juego) y escena, en `exports/store/raw/<locale>/<
 |---|---|---|
 | `phone.png` | 1032×2237 | 393×852 |
 | `tablet.png` | 1560×2080 | 639×852 |
-| Recortes @5x: `hero.png`, `callout.png`, `skin_<id>.png` | 1965×4260 (`skin_<id>.png`: 32×32) | 393×852 |
+| Recortes @5x: `hero.png`, `callout.png` | 1965×4260 | 393×852 |
 
 Además:
 
@@ -323,6 +270,12 @@ Sobre las hojas de contacto:
 - Las cifras de vida miden unos 40 px o más.
 - El «♥ -N» del aviso se lee sin ampliar.
 - Los ladrillos continúan de una captura a otra y nada cruza una junta.
-- Las líneas base y el rect del móvil son idénticos en las 7 tomas y los 6 idiomas.
+- Las líneas base y el rect del móvil son idénticos en las 4 tomas y los 6 idiomas.
+- Nada pasa de `H − bottom` (2832 / 2716 / 1890 en iPhone / iPad / Play); «+4» y «-5» a 24 px o más del borde (20 en Play).
+- El «-2» de la 02 no toca la 4.ª línea del log en ningún idioma.
+- La 05 no lleva ninguna tira roja sobre el friso.
+- La 01 enseña 57 de oro y un log de 5 líneas sin barra de scroll en las 18 imágenes.
+- La 02 enseña el tajo y el «-2» sobre el jefe en los 6 idiomas.
 - Ningún protagonista tapa el tablero.
 - Solo la 03 lleva el marco rojo.
+- Cada hoja de contacto tiene 4 columnas × 6 filas.

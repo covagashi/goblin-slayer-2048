@@ -7,6 +7,8 @@ signal bomb_pressed
 signal how_to_pressed
 signal item_toggled(id: StringName)   # the player tapped a switchable item (Poison, Fire Scroll) in the items row
 
+const LOG_MIN_HEIGHT := 100.0   # four 14 px lines plus the panel padding
+
 const ITEM_ICONS := {
 	&"sword": "item-sword.png", &"bomb": "item-bomb.png", &"shield": "item-shield.png",
 	&"poison": "item-poison.png", &"fireScroll": "item-fire-scroll.png", &"healthPotion": "item-health-potion.png",
@@ -50,6 +52,7 @@ var board_slot: Control # GameScene inserts the GameBoard here (between items an
 var _hp_row: Control          # the parts the tutorial points at
 var _goal_row: Control
 var _log_panel: Control
+var _fit_queued := false
 
 
 func _init() -> void:
@@ -221,11 +224,11 @@ func _build() -> void:
 	board_slot.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	add_child(board_slot)
 
-	# --- Event log: two lines, scroll for the rest. Does not steal the board.
+	# --- Event log: 4+ lines, takes the spare height, scrolls for the rest.
 	var log_panel := PanelContainer.new()
 	log_panel.theme_type_variation = &"CardPanel"
-	log_panel.custom_minimum_size.y = 64
-	log_panel.size_flags_vertical = Control.SIZE_SHRINK_END
+	log_panel.custom_minimum_size.y = LOG_MIN_HEIGHT
+	log_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_log_panel = log_panel
 	var scroll := ScrollContainer.new()
 	PixelUI.style_scroll(scroll)
@@ -236,6 +239,35 @@ func _build() -> void:
 	scroll.add_child(_log_box)
 	log_panel.add_child(scroll)
 	add_child(log_panel)
+	resized.connect(_queue_fit_board)
+	for c in get_children():
+		if c != board_slot and not c.minimum_size_changed.is_connected(_queue_fit_board):
+			c.minimum_size_changed.connect(_queue_fit_board)
+	_queue_fit_board()
+
+
+## The board is a square of the full width unless the screen is too short to keep the log at its minimum height;
+## then the square shrinks to the height that is left.
+func _queue_fit_board() -> void:
+	if not _fit_queued:
+		_fit_queued = true
+		_fit_board.call_deferred()
+
+
+func _fit_board() -> void:
+	_fit_queued = false
+	if board_slot == null or size.x <= 1.0:
+		return
+	var used := 0.0
+	var n := 0
+	for c in get_children():
+		if c is Control and c != board_slot and c.visible:
+			used += (c as Control).get_combined_minimum_size().y
+			n += 1
+	used += float(n) * float(get_theme_constant(&"separation"))   # gaps around the board slot
+	var side := clampf(size.y - used, 0.0, size.x)
+	if absf(board_slot.custom_minimum_size.y - side) > 0.5:
+		board_slot.custom_minimum_size.y = side
 
 
 func _stat_cell(parent: Control, icon: String, clip := false) -> Label:

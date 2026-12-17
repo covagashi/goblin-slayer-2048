@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Composes the App Store and Google Play images from the raw QA material.
 
-Input : exports/store/raw/<locale>/<NN-id>/{phone,tablet}.png, hero.png, callout.png, skin_*.png, rects.json
+Input : exports/store/raw/<locale>/<NN-id>/{phone,tablet}.png, hero.png, callout.png, rects.json
         (`godot -- qa=store_raw`), store/headlines.csv and the game's own sprites.
 Output: exports/store/{appstore/iphone-6.9,appstore/ipad-13,play/phone}/<locale>/NN-id.png,
         exports/store/play/feature-graphic.png and exports/store/contact/*.png.
@@ -33,12 +33,9 @@ TEXT, RED, GOLD, GLOW = "#F4E8D0", "#EB6650", "#F5C65A", "#B93B37"
 
 # (QA / headline column, store folder, shown name)
 LOCALES = [("en", "en-US"), ("es", "es-ES"), ("pt_BR", "pt-BR"), ("fr", "fr-FR"), ("de", "de-DE"), ("it", "it-IT")]
-# The 7 shots: key (headline row and folder), accent of line 2.
-SHOTS = [
-    ("01-merge", RED), ("02-boss", GOLD), ("03-horde", RED), ("04-shop", GOLD),
-    ("05-chapters", RED), ("06-endless", GOLD), ("07-golden", GOLD),
-]
-SKINS = ["frost", "violet", "royal"]
+# The 4 shots (04, 06 and 07 were dropped on 2026-12-17; the folders keep their numbers): key (headline row and
+# folder), accent of line 2.
+SHOTS = [("01-merge", RED), ("02-boss", GOLD), ("03-horde", RED), ("05-chapters", GOLD)]
 MAX_LINE = 19      # more characters than this on a line: the compositor fails
 SOFT_LINE = 16     # more than this: a warning
 
@@ -317,17 +314,23 @@ def check_raw(locales, keys):
                     problems.append("%s mide %s y debia medir %s" % (p.relative_to(REPO), _png_size(p), size))
             if not (d / "rects.json").exists():
                 problems.append("falta %s" % (d / "rects.json").relative_to(REPO))
-            need = {"01-merge": ["hero"], "02-boss": ["hero"], "03-horde": ["callout"], "06-endless": ["hero"],
-                    "07-golden": ["hero"] + ["skin_%s" % s for s in SKINS]}.get(key, [])
+            need = {"01-merge": ["hero"], "02-boss": ["hero"], "03-horde": ["callout", "horde_damage"]}.get(key, [])
             for name in need:
+                if name == "horde_damage":    # a number in rects.json, not an image
+                    try:
+                        rects = rects_of(loc, key)
+                        ok = all(int(rects[pass_id]["horde_damage"]) > 0 for pass_id in ("phone", "tablet"))
+                    except (OSError, KeyError, ValueError):
+                        ok = False
+                    if not ok:
+                        problems.append("%s no trae horde_damage" % (d / "rects.json").relative_to(REPO))
+                    continue
                 p = d / (name + ".png")
                 if not p.exists():
                     problems.append("falta %s" % p.relative_to(REPO))
                     continue
                 w, h = _png_size(p)
-                if name.startswith("skin_"):
-                    ok = (w, h) == (32, 32)
-                elif name == "hero":
+                if name == "hero":
                     ok = 400 <= w <= 500 and abs(w - h) <= 2
                 else:
                     ok = w > 1200 and 100 < h < 400
@@ -363,16 +366,6 @@ def board_bottom(size, loc, key):
     """Canvas y of the last row of the board on the phone screen."""
     r = rects_of(loc, key)[size.raw_pass]["board"]
     return size.screen_xy[1] + (r[1] + r[3]) * size.screen[1] / 852.0
-
-
-def log_bottom(size, loc, key):
-    """Canvas y of the bottom edge of the event log panel."""
-    r = rects_of(loc, key)[size.raw_pass]["log"]
-    return size.screen_xy[1] + (r[1] + r[3]) * size.screen[1] / 852.0
-
-
-def screen_bottom(size):
-    return size.screen_xy[1] + size.screen[1]
 
 
 def load_hero(size, loc, key):
@@ -433,20 +426,17 @@ def p01(canvas, size, loc, key, accent):
     slash = sprite(SPR / "vfx" / "slash.png", max(1, int(0.9 * (hero.width - 4 * P) / 16)), frame=2)
     canvas.alpha_composite(slash, (x + (hero.width - slash.width) // 2, y + (hero.height - slash.height) // 2))
     # (fx, dx, fy, dy): from the tile's top-left, plus its width (fx=1) or height (fy=1) when set; dx, dy in 1320-wide units.
-    for fx, dx, fy, dy in ((1, -36, 0, 24), (0, -12, 0, 120), (1, 0, 1, -48), (1, 120, 1, -36)):
+    # Two of the chunks bite the right edge of the frame.
+    for fx, dx, fy, dy in ((1, -36, 0, 24), (0, -12, 0, 120), (1, -24, 0, 108), (1, -12, 0, 228)):
         chunk = tint(sprite(SPR / "ui" / "particle_chunk.png", P), "#CC1A1A")
         put(canvas, chunk, x + fx * hero.width + size.sc(dx), y + fy * hero.height + size.sc(dy), (1, 1), P)
-    # The coin and the "+4" sit in the strip between the log and the bottom of the screen.
+    # The coin and the "+4" stand on the same floor line as the tile (`bottom` above the canvas edge).
     coin = sprite(SPR / "ui" / "coin.png", P)
     bb = coin.getbbox()
-    vis = bb[3] - bb[1]
-    lb = log_bottom(size, loc, key)
-    mid = max((lb + screen_bottom(size)) / 2, lb + vis / 2 + P)
-    cx, cy = x + hero.width + size.sc(24), round(mid - bb[1] - vis / 2)
+    cx, cy = x + hero.width + size.sc(24), size.H - size.bottom - bb[3]
     put(canvas, coin, cx, cy, (1, 1), P)
-    k = max(1, round(8 * s))
-    txt, base = hline("+4", k, GOLD)
-    canvas.alpha_composite(txt, (cx + coin.width + size.sc(12), cy + coin.height // 2 + 8 * k - base))
+    txt = text_ink("+4", max(1, round(8 * s)), GOLD)
+    canvas.alpha_composite(txt, (cx + coin.width + size.sc(12), round(cy + (bb[1] + bb[3]) / 2 - txt.height / 2)))
 
 
 def p02(canvas, size, loc, key, accent):
@@ -454,11 +444,13 @@ def p02(canvas, size, loc, key, accent):
     hero = load_hero(size, loc, key)
     x, y = hero_bottom_right(size, hero)
     put(canvas, hero, x, y, (1, 2), P)
-    # The hit sits outside the tile, on its left (right edge 12*s before it), centred in the strip between the log and
-    # the bottom of the screen.
-    dmg = text_ink("-2", max(1, round(8 * size.s)), RED)
-    mid = (log_bottom(size, loc, key) + screen_bottom(size)) / 2
-    canvas.alpha_composite(dmg, (x - size.sc(12) - dmg.width, round(mid - dmg.height / 2)))
+    # The hit sits outside the tile, on its left (right edge 12*s before it), in the empty strip at the bottom of the
+    # log, under its 4th line and next to the boss.
+    k = {"iphone-6.9": 8, "ipad-13": 7, "play-phone": 5}[size.key]
+    dmg = text_ink("-2", k, RED)
+    r = rects_of(loc, key)[size.raw_pass]["log"]
+    cy = size.screen_xy[1] + (r[1] + r[3] - 38) * size.screen[1] / 852.0
+    canvas.alpha_composite(dmg, (x - size.sc(12) - dmg.width, round(cy - dmg.height / 2)))
 
 
 def p03(canvas, size, loc, key, accent):
@@ -472,15 +464,14 @@ def p03(canvas, size, loc, key, accent):
     scale = size.screen[1] / 852.0
     centre = size.screen_xy[1] + (rect[1] + rect[3] / 2.0) * scale
     put(canvas, prop, (size.W - prop.width) // 2, round(centre - prop.height / 2.0) - size.callout_lift, (1, 2), P)
-
-
-def p04(canvas, size, loc, key, accent):
-    P = size.P
-    bomb = sprite(SPR / "items" / "item-bomb.png", P)
-    x, y = size.margin - P, size.H - (size.bottom + P) - bomb.height
-    put(canvas, bomb, x, y, (1, 1), P)
-    for dx, dy in ((bomb.width - 30, 150), (bomb.width + 100, 230)):
-        put(canvas, sprite(SPR / "ui" / "coin.png", P), x + size.sc(dx), y + size.sc(dy), (1, 1), P)
+    # The heart and the damage the horde will deal, bottom left, on the floor line.
+    heart = sprite(SPR / "ui" / "heart.png", P)
+    bb = heart.getbbox()
+    hx, hy = size.margin, size.H - size.bottom - bb[3]
+    put(canvas, heart, hx, hy, (1, 1), P)
+    n = rects_of(loc, key)[size.raw_pass]["horde_damage"]
+    txt = text_ink("-%d" % n, max(1, round(8 * size.s)), RED)
+    canvas.alpha_composite(txt, (hx + heart.width + size.sc(12), round(hy + (bb[1] + bb[3]) / 2 - txt.height / 2)))
 
 
 def p05(canvas, size, loc, key, accent):
@@ -488,45 +479,15 @@ def p05(canvas, size, loc, key, accent):
     bust = size.bust
     pw = 32 * bust + 20
     x0 = (size.W - 6 * pw) // 2
+    # One flat row of the six bosses in the gap between "Repeat tutorial" and "Back to Menu" (y 787 of the 852 layout).
+    top = round(size.screen_xy[1] + 787 * size.screen[1] / 852.0)
     for n in range(1, 7):
         fr = nine_slice(SPR / "ui" / "tile_boss.png", pw, pw, 2)
         fr.alpha_composite(sprite(SPR / "bosses" / ("boss_%d.png" % n), bust), (10, 10))
-        bottom = size.H - (size.bottom + (4 * P if n % 2 == 0 else 2 * P))
-        put(canvas, fr, x0 + (n - 1) * pw, bottom - pw, (1, 1), P)
+        put(canvas, fr, x0 + (n - 1) * pw, top, (1, 1), P)
 
 
-def p06(canvas, size, loc, key, accent):
-    P = size.P
-    hero = load_hero(size, loc, key)
-    x, y = hero_bottom_right(size, hero)
-    put(canvas, hero, x, y, (1, 2), P)
-    trophy = sprite(SPR / "ui" / "trophy.png", P)
-    put(canvas, trophy, x - trophy.width + 2 * P, size.H - (size.bottom + 2 * P) - trophy.height, (1, 1), P)
-
-
-def p07(canvas, size, loc, key, accent):
-    P = size.P
-    hero = load_hero(size, loc, key)
-    x, y = hero_bottom_left(size, hero)
-    put(canvas, hero, x, y, (1, 2), P)
-    bust = size.bust
-    pw = 32 * bust + 20
-    for i, skin in enumerate(SKINS):
-        fr = nine_slice(SPR / "ui" / "tile.png", pw, pw, 2)
-        face = Image.open(RAW / loc / key / ("skin_%s.png" % skin)).convert("RGBA")
-        fr.alpha_composite(face.resize((32 * bust, 32 * bust), Image.NEAREST), (10, 10))
-        bottom = size.H - (size.bottom + (4 * P if i == 1 else 2 * P))
-        put(canvas, fr, size.right - (3 - i) * pw, bottom - pw, (1, 1), P)
-    # The sparkles go last, over the portraits.
-    for fx, dx, fy, dy in ((0, -12, 0, 96), (1, 24, 1, -252)):
-        put(canvas, sprite(SPR / "ui" / "sparkle.png", P // 2), x + fx * hero.width + size.sc(dx),
-            y + fy * hero.height + size.sc(dy), (1, 1), P)
-
-
-PROTAGONISTS = {
-    "01-merge": p01, "02-boss": p02, "03-horde": p03, "04-shop": p04, "05-chapters": p05, "06-endless": p06,
-    "07-golden": p07,
-}
+PROTAGONISTS = {"01-merge": p01, "02-boss": p02, "03-horde": p03, "05-chapters": p05}
 
 
 def feature_graphic():
@@ -569,7 +530,7 @@ def check_output(path, size=None):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--locale", help="solo este idioma (en, es, pt_BR, fr, de, it)")
-    ap.add_argument("--shot", help="solo esta toma (01..07)")
+    ap.add_argument("--shot", help="solo esta toma (01, 02, 03, 05)")
     args = ap.parse_args()
     started = time.time()
     partial = bool(args.locale or args.shot)
